@@ -26,8 +26,10 @@ import { createPrivateKey, createSign, type KeyObject } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import {
+  buildClosedPushData,
   buildPushData,
   type PushAlertInput,
+  type PushClosedInput,
   type PushLogger,
   type PushNotifier,
   type PushResult,
@@ -264,19 +266,21 @@ export function createFcmNotifier(options: FcmNotifierOptions): PushNotifier {
     }
   }
 
-  async function sendOne(token: string, data: Record<string, string>): Promise<Outcome> {
+  /** Mensaje FCM ya armado: datos, prioridad y vida del mensaje, y bloque `apns` opcional. */
+  interface MensajeFcm {
+    data: Record<string, string>;
+    android: { priority: 'HIGH' | 'NORMAL'; ttl: string };
+    apns?: Record<string, unknown>;
+  }
+
+  async function sendOne(token: string, mensaje: MensajeFcm): Promise<Outcome> {
     const body = JSON.stringify({
       message: {
         token,
-        data,
+        data: mensaje.data,
         // Android solo datos: la app arma la notificación (canal de alarma, D45).
-        android: { priority: 'HIGH', ttl: `${String(options.ttlSeconds)}s` },
-        apns: {
-          headers: { 'apns-priority': '10' },
-          payload: {
-            aps: { alert: { title: 'SafeLink', body: 'Nueva alerta cerca de ti' }, sound: 'default' },
-          },
-        },
+        android: mensaje.android,
+        ...(mensaje.apns === undefined ? {} : { apns: mensaje.apns }),
       },
     });
     let attempt = 0;
@@ -328,48 +332,90 @@ export function createFcmNotifier(options: FcmNotifierOptions): PushNotifier {
     }
   }
 
-  return {
-    async sendAlert({ tokens, alertId, urgent }: PushAlertInput): Promise<PushResult> {
-      const unique = [...new Set(tokens)];
-      const data = buildPushData(alertId, urgent);
-      const result: PushResult = { sent: 0, failed: 0, invalidTokens: [] };
-      let next = 0;
-      const worker = async (): Promise<void> => {
-        while (next < unique.length) {
-          const token = unique[next++];
-          if (token === undefined) return;
-          let outcome: Outcome;
-          try {
-            outcome = await sendOne(token, data);
-          } catch {
-            outcome = 'failed';
-          }
-          if (outcome === 'sent') result.sent += 1;
-          else {
-            result.failed += 1;
-            if (outcome === 'invalid') result.invalidTokens.push(token);
-          }
+  /** Envía el mismo mensaje a todos los tokens y agrega el resultado (concurrencia acotada). */
+  async function enviarLote(tokens: string[], mensaje: MensajeFcm, alertId: string): Promise<PushResult> {
+    const unique = [...new Set(tokens)];
+    const result: PushResult = { sent: 0, failed: 0, invalidTokens: [] };
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < unique.length) {
+        const token = unique[next++];
+        if (token === undefined) return;
+        let outcome: Outcome;
+        try {
+          outcome = await sendOne(token, mensaje);
+        } catch {
+          outcome = 'failed';
         }
-      };
-      await Promise.all(Array.from({ length: Math.min(concurrency, unique.length) }, worker));
-      if (unique.length >= 2 && result.invalidTokens.length === unique.length) {
-        // Todos inválidos a la vez: lo más probable es un error del mensaje, no de los tokens.
-        options.logger?.warn(
-          { alertId, total: unique.length, invalid: result.invalidTokens.length },
-          'Push FCM: todos los tokens salieron inválidos; se tratan como fallidos y no se borran',
-        );
-        result.invalidTokens = [];
-      } else {
-        const counts = {
-          alertId,
-          sent: result.sent,
-          failed: result.failed,
-          invalid: result.invalidTokens.length,
-        };
-        if (result.failed > 0) options.logger?.warn(counts, 'Push FCM procesado con fallas');
-        else options.logger?.info(counts, 'Push FCM procesado');
+        if (outcome === 'sent') result.sent += 1;
+        else {
+          result.failed += 1;
+          if (outcome === 'invalid') result.invalidTokens.push(token);
+        }
       }
-      return result;
+    };
+    await Promise.all(Array.from({ length: Math.min(concurrency, unique.length) }, worker));
+    if (unique.length >= 2 && result.invalidTokens.length === unique.length) {
+      // Todos inválidos a la vez: lo más probable es un error del mensaje, no de los tokens.
+      options.logger?.warn(
+        { alertId, total: unique.length, invalid: result.invalidTokens.length },
+        'Push FCM: todos los tokens salieron inválidos; se tratan como fallidos y no se borran',
+      );
+      result.invalidTokens = [];
+    } else {
+      const counts = {
+        alertId,
+        sent: result.sent,
+        failed: result.failed,
+        invalid: result.invalidTokens.length,
+      };
+      if (result.failed > 0) options.logger?.warn(counts, 'Push FCM procesado con fallas');
+      else options.logger?.info(counts, 'Push FCM procesado');
+    }
+    return result;
+  }
+
+  /**
+   * Segundos de vida del aviso: los que quedan (`validForSeconds`, LOGIC-05) acotados por
+   * `ttlSeconds`, que pasa a ser el máximo. Mínimo 1.
+   */
+  function ttlDelAviso(validForSeconds: number | undefined): number {
+    const pedido =
+      validForSeconds === undefined || !Number.isFinite(validForSeconds) ? options.ttlSeconds : validForSeconds;
+    return Math.max(1, Math.min(options.ttlSeconds, Math.ceil(pedido)));
+  }
+
+  return {
+    async sendAlert({ tokens, alertId, urgent, expiresAt, validForSeconds }: PushAlertInput): Promise<PushResult> {
+      // El mismo número va en el dato y en el `ttl` de Android (LOGIC-05, criterio 1b).
+      const ttl = ttlDelAviso(validForSeconds);
+      return enviarLote(
+        tokens,
+        {
+          // Sin `validForSeconds` (llamada directa sin LOGIC-05) el dato no se agrega.
+          data: buildPushData(alertId, urgent, expiresAt, validForSeconds === undefined ? undefined : ttl),
+          android: { priority: 'HIGH', ttl: `${String(ttl)}s` },
+          apns: {
+            headers: { 'apns-priority': '10' },
+            payload: {
+              aps: { alert: { title: 'SafeLink', body: 'Nueva alerta cerca de ti' }, sound: 'default' },
+            },
+          },
+        },
+        alertId,
+      );
+    },
+
+    async sendAlertClosed({ tokens, alertId, ttlSeconds }: PushClosedInput): Promise<PushResult> {
+      // Prioridad NORMAL: el cierre no compite con las alertas, que sí son HIGH (LOGIC-05).
+      // Sin `apns`: iOS no debe mostrar "Nueva alerta cerca de ti" al cerrarse una alerta (DEC-07).
+      const ttl = Math.max(1, Math.ceil(ttlSeconds));
+      return enviarLote(
+        tokens,
+        { data: buildClosedPushData(alertId), android: { priority: 'NORMAL', ttl: `${String(ttl)}s` } },
+        alertId,
+      );
     },
   };
 }
+
