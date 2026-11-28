@@ -21,6 +21,8 @@ import 'datos/alerta_guardia_repository.dart';
 import 'datos/alerta_usuario_repository.dart';
 import 'datos/almacen_tokens.dart';
 import 'datos/auth_repository.dart';
+import 'datos/avisos_push.dart';
+import 'datos/avisos_push_fcm.dart';
 import 'datos/cliente_api.dart';
 import 'datos/datos_semilla.dart';
 import 'datos/http_safelink_service.dart';
@@ -50,6 +52,7 @@ import 'dominio/configuracion.dart';
 import 'presentacion/comun/rutas/app_router.dart';
 import 'presentacion/comun/rutas/fabrica_view_models.dart';
 import 'presentacion/comun/tema/theme.dart';
+import 'presentacion/guardia/registro_dispositivo.dart';
 import 'presentacion/guardia/seguimiento_guardia.dart';
 import 'presentacion/sesion/sesion_view_model.dart';
 import 'presentacion/usuario/captura_evidencia.dart';
@@ -85,6 +88,11 @@ Future<void> main() async {
     urlApi: urlSegura ? urlApi : '',
     sesionGuardada: DispositivoSesionGuardada(),
     almacenTokens: DispositivoAlmacenTokens(),
+    // G-02 (D56): push solo en Android. Sin `google-services.json`, AvisosPushFcm devuelve
+    // la versión apagada y la app sigue funcionando con el SSE.
+    avisosPush: enTelefono && Platform.isAndroid
+        ? await AvisosPushFcm.crear()
+        : const AvisosPushApagados(),
     // U-05: en Android las pulsaciones llegan del servicio de accesibilidad real, que
     // funciona con la pantalla bloqueada. En las demás plataformas (y en las pruebas)
     // se queda el simulado: null significa "usa el de siempre".
@@ -121,9 +129,11 @@ class Dependencias {
     Vibrador? vibrador,
     PermisosSistema? permisos,
     AbridorEnlaces? enlaces,
+    AvisosPush? avisosPush,
     void Function()? iniciarSimulaciones,
   })  : sesionGuardada = sesionGuardada ?? MemoriaSesionGuardada(),
         enlaces = enlaces ?? AbridorEnlacesSimulado(),
+        avisosPush = avisosPush ?? const AvisosPushApagados(),
         camara = camara ?? CamaraSimulada(),
         ubicacion = ubicacion ?? UbicacionSimulada(inicial: DatosSemilla.ubicacionDispositivoUsuario),
         brujula = brujula ?? BrujulaSimulada(),
@@ -161,6 +171,14 @@ class Dependencias {
             sesion: sesion,
             intervalo: intervaloUbicacion,
           );
+    // G-02 (D56): el token del teléfono se registra solo con la API real.
+    registroDispositivo = config.modoDemo
+        ? null
+        : RegistroDispositivo(
+            push: this.avisosPush,
+            alertas: alertasGuardia,
+            sesion: sesion,
+          );
     fabrica = FabricaViewModels(
       sesion: sesion,
       alertasUsuario: alertasUsuario,
@@ -195,6 +213,7 @@ class Dependencias {
     Brujula? brujula,
     PermisosSistema? permisos,
     AbridorEnlaces? enlaces,
+    AvisosPush? avisosPush,
   }) {
     if (usarNube) {
       // Con URL de API: cliente HTTP real; sin ella: servicio simulado en memoria.
@@ -218,6 +237,7 @@ class Dependencias {
         brujula: brujula,
         permisos: permisos,
         enlaces: enlaces,
+        avisosPush: avisosPush,
         iniciarSimulaciones: simulado?.iniciarSimulaciones,
       );
     }
@@ -236,6 +256,7 @@ class Dependencias {
       brujula: brujula,
       permisos: permisos,
       enlaces: enlaces,
+      avisosPush: avisosPush,
       iniciarSimulaciones: db.iniciarSimulaciones,
     );
   }
@@ -259,6 +280,9 @@ class Dependencias {
   /// G-06 (CR-F04): abre la ruta en Google Maps. Real en el teléfono, simulado en el resto.
   final AbridorEnlaces enlaces;
 
+  /// G-02 (D56): push del guardia. Real en Android con Firebase; apagado en el resto.
+  final AvisosPush avisosPush;
+
   /// U-05: servicio en segundo plano y vibración. En Android son los reales
   /// (`ServicioDisparoRapidoNativo` y `VibradorNativo`); en el resto, simulados.
   final ServicioDisparoRapido servicioDisparoRapido;
@@ -270,6 +294,9 @@ class Dependencias {
 
   /// CR-F02: transmisión del GPS del guardia. Solo existe con la API real.
   late final SeguimientoGuardia? seguimientoGuardia;
+
+  /// G-02 (D56): registro del token de push. Solo existe con la API real.
+  late final RegistroDispositivo? registroDispositivo;
   final void Function() iniciarSimulaciones;
   late final SesionViewModel sesion;
   late final FabricaViewModels fabrica;
@@ -308,6 +335,7 @@ class _SafeLinkAppState extends State<SafeLinkApp> {
     super.initState();
     widget.dependencias.seguimiento.iniciar(); // U-07
     widget.dependencias.seguimientoGuardia?.iniciar(); // CR-F02
+    widget.dependencias.registroDispositivo?.iniciar(); // G-02 (D56)
     if (widget.simular) widget.dependencias.iniciarSimulaciones();
   }
 
