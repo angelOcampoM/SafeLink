@@ -289,7 +289,8 @@ export function createGuardService(deps: GuardServiceDeps) {
         throw error;
       }
       // Después del commit: el dueño la ve aceptada y a los demás guardias les sale del listado.
-      deps.onAlertChanged?.({ userId: accepted.userId, alertId, dispatch: true });
+      // `leftSearching`: la alerta salió de `searching`, así que su aviso push se retira (DEC-10).
+      deps.onAlertChanged?.({ userId: accepted.userId, alertId, dispatch: true, leftSearching: true });
       return serializeGuardAlert(accepted, guardId, serialize);
     },
 
