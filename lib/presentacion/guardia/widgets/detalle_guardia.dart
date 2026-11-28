@@ -121,7 +121,7 @@ class _FotoAmpliable extends StatelessWidget {
                 borderRadius: AppRadius.brSm,
                 border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
               ),
-              child: const Icon(Icons.open_in_full_rounded, size: AppSizes.iconSm, color: AppColors.onAccent),
+              child: const Icon(Icons.open_in_full_rounded, size: AppSizes.iconSm, color: AppColors.textPrimary),
             ),
           ),
           // La capa del toque va al final: encima de la foto, para que el

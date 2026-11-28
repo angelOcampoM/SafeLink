@@ -180,7 +180,7 @@ class _VisorFotoState extends State<VisorFoto> {
                     tooltip: 'Cerrar',
                     style: IconButton.styleFrom(
                       backgroundColor: AppColors.background.withValues(alpha: 0.72),
-                      foregroundColor: AppColors.onAccent,
+                      foregroundColor: AppColors.textPrimary,
                       minimumSize: const Size(AppSpacing.xxl, AppSpacing.xxl),
                       shape: const CircleBorder(),
                       side: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
