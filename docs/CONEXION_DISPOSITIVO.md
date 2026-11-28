@@ -320,23 +320,27 @@ Cómo leer esta sección:
 
 **[Backend]** `PUT /users/me/device-token`, solo rol `guard`, cuerpo `{ "token": "<token FCM>" }`, responde `200 { "data": null }`.
 
-Flujo que el cliente debe seguir:
+**[Front, implementado en LOGIC-01]** `RegistroDispositivo` registra el token al iniciar sesión como guardia, al restaurar la sesión y cuando FCM lo rota; al cerrar sesión borra el token local. La parte de permisos del sistema sigue pendiente (LOGIC-02, sección 10.4).
+
+Flujo que el cliente sigue:
 
 1. Iniciar sesión como guardia (`POST /auth/login`).
-2. Pedir permiso de notificaciones (sección 10.4) y obtener el token FCM del dispositivo.
+2. Pedir permiso de notificaciones (sección 10.4; pendiente en LOGIC-02) y obtener el token FCM con `getToken()`.
 3. Enviar el token con `PUT /users/me/device-token`.
-4. Volver a registrarlo en cada uno de estos casos (**[Recomendación, no verificada]** para la parte de la API de Firebase; lo del servidor está verificado):
-   - cuando Firebase notifique un token nuevo (`onTokenRefresh` en el SDK de Flutter): FCM rota tokens y el anterior deja de servir;
+4. Volver a registrarlo en cada uno de estos casos:
+   - cuando Firebase notifique un token nuevo (`onTokenRefresh`): FCM rota tokens y el anterior deja de servir;
    - después de cada `POST /auth/login` nuevo: el servidor asocia el token a la sesión (`sid`) que lo registró, y solo un login crea una sesión nueva (`/auth/refresh` y `/auth/session` conservan el mismo `sid`, así que no hace falta registrarlo ahí);
    - al abrir la app como guardia, para refrescar `last_seen_at` (idempotente: repetirlo no duplica).
-5. En **logout** el servidor borra los tokens de esa sesión; la app no necesita un "desregistrar". También se borran al revocar la sesión por reutilización del refresh. Aun así, conviene borrar el token local de Firebase en el cliente al cerrar sesión **[Recomendación, no verificada]**.
+5. En **logout** el servidor borra los tokens de esa sesión; la app además borra el token local con `deleteToken()`, aunque el `logout` del servidor falle. También se borran al revocar la sesión por reutilización del refresh.
+
+**[Decisión D56]** `getToken()`, `deleteToken()` y `onTokenRefresh` están obsoletos en `firebase_messaging` 17.1.0; sus reemplazos (`register()`, `unregister()`, `onRegistered`) usan el Firebase Installation ID (FID), no el token de FCM. Se conservan con `// ignore: deprecated_member_use` y la migración a FID queda como LOGIC-06.
 
 Reglas del servidor que el cliente debe conocer **[Backend]**:
 
 - Formato: 1 a 512 caracteres de `A-Z a-z 0-9 _ : . -`, sin recortar espacios. Otro formato responde `400 INVALID_STATE` `El token del dispositivo no es válido`.
 - `401 UNAUTHORIZED` si la sesión ya fue revocada: no reintentar en bucle; ir a login.
 - `403 FORBIDDEN` si la cuenta no es guardia.
-- `429 TOO_MANY_REQUESTS` (30 por minuto por usuario por defecto): respetar `Retry-After`.
+- `429 TOO_MANY_REQUESTS` (30 por minuto por usuario por defecto): respetar `Retry-After`. El front espera lo que indique la cabecera (60 s si falta o no se entiende, acotado entre 1 s y 300 s) y reintenta una sola vez; si la sesión cambió de usuario o se cerró, no reintenta.
 - Si el mismo token se registra desde otra cuenta, **se reasigna** a la última: el teléfono que cambia de cuenta deja de recibir avisos de la anterior. Es un riesgo aceptado (D42): quien obtenga el token push de otro guardia puede quitarle sus avisos (no expone datos); no usarlo como mecanismo de cambio de cuenta.
 - Un guardia puede tener varios dispositivos (varios tokens). Un token inválido para FCM se borra solo del lado del servidor tras un envío fallido; vuelve a quedar registrado en cuanto el cliente lo registre de nuevo.
 
