@@ -407,6 +407,12 @@ class _Content extends StatelessWidget {
                 InfoRow(icon: Icons.near_me_outlined, label: 'Distancia', value: '640 m', valueColor: AppColors.info),
                 InfoRow(icon: Icons.explore_outlined, label: 'Rumbo', value: '40° NE'),
                 InfoRow(
+                  icon: Icons.explore_outlined,
+                  label: 'Rumbo de la cámara',
+                  value: 'Rumbo no disponible',
+                  valueColor: AppColors.textMuted,
+                ),
+                InfoRow(
                   icon: Icons.location_off_outlined,
                   label: 'Ubicación',
                   value: textoUbicacionNoDisponible,
