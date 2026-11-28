@@ -164,6 +164,10 @@ Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G
 | G-02 | Cuenta de servicio inválida (la API no arranca, el error no muestra su contenido); `none` por defecto; no-op y doble de pruebas | Unitaria | `unit/be04-push.test.ts`, `unit/be04-server-arranque.test.ts` |
 | G-02 | Token de dispositivo: registro idempotente y reasignación, validación (400), solo `guard` (401/403), rate limit (429), logout y revocación borran los tokens, token no aparece en respuestas ni logs | Integración | `integration/dispositivos/device-token.test.ts`, `device-token-limite.test.ts`, `device-token-logs.test.ts` |
 | G-02 | Apertura del detalle desde la notificación; recepción en Android en silencio y en iOS | 📱 | Requiere FCM y dispositivo (D45): **no automatizable hoy** |
+| G-02 | El aviso lleva `validForSeconds` igual al `ttl` restante, y `expiresAt` | Unitaria | `unit/be04-push.test.ts` |
+| G-02 | Aceptar o escalar una alerta en `searching` envía `alert_closed` a los destinatarios | Integración | `integration/despacho/push-alerta.test.ts` |
+| G-02 | El cierre no lleva `apns` ni datos personales | Unitaria | `unit/be04-push.test.ts` |
+| G-02 | El aviso desaparece en el teléfono | 📱 P-17 | Requiere dispositivo |
 | G-03 / HU-12 | Canal `guard/alerts`: permisos antes de abrir el stream, snapshot por guardia, visibilidad, `userPhone` nulo, orden y cifras, cambios en vivo, límite de conexiones por (usuario, canal) | Integración | `integration/guardia/canal-guard-alerts.test.ts`, `unit/be04-sse-multicanal.test.ts` |
 | G-03 | Orden del listado (urgentes primero, luego `score`), equivalente a `regla_prioridad.dart` | Unitaria | `unit/be04-prioridad.test.ts` |
 | G-03 | `ignore`: idempotente, desaparece solo para ese guardia, 404 idéntico para lo no visible, alerta propia asignada sin efecto, permisos, tiempo real | Integración | `integration/guardia/guardia-ignorar.test.ts` |
