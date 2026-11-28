@@ -3,7 +3,7 @@
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
 cubre. **91 casos: 29 de Usuario, 35 de Guardia y 27 de Administrador.**
 
-Estado al 28/11/2026 · rama `feat/G-04-foto` · **464 pruebas pasan**,
+Estado al 28/11/2026 · rama `feat/LOGIC-01-push` · **526 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
