@@ -51,3 +51,22 @@ class SinSesionError extends ErrorDominio {
 class ServicioNoDisponibleError extends ErrorDominio {
   const ServicioNoDisponibleError() : super('SERVICE_UNAVAILABLE', 'No pudimos conectar con el servidor. Intenta de nuevo.');
 }
+
+/// 429: la API pide esperar antes de reintentar (C-L01-3b, auditoría B).
+///
+/// [reintentarEn] sale de la cabecera `Retry-After` y queda **siempre** entre 1 s y 300 s
+/// (corrección F). Si la cabecera faltaba, el valor es el de por defecto: 60 s.
+class DemasiadasPeticionesError extends ErrorDominio {
+  DemasiadasPeticionesError([Duration reintentarEn = const Duration(seconds: 60)])
+      : reintentarEn = _acotado(reintentarEn),
+        super('TOO_MANY_REQUESTS', 'Demasiados intentos. Espera un momento e intenta de nuevo.');
+
+  /// Espera antes del único reintento permitido.
+  final Duration reintentarEn;
+
+  static Duration _acotado(Duration espera) {
+    if (espera < const Duration(seconds: 1)) return const Duration(seconds: 1);
+    if (espera > const Duration(seconds: 300)) return const Duration(seconds: 300);
+    return espera;
+  }
+}

@@ -42,6 +42,11 @@ class NubeAlertaGuardiaRepository implements AlertaGuardiaRepository {
   }
 
   @override
+  Future<void> registrarDispositivo(String token) async {
+    RespuestaJson.datos(await _service.enviar('PUT', '/users/me/device-token', cuerpo: {'token': token}));
+  }
+
+  @override
   Future<Alerta> marcarLlegada(String alertaId) async => _alerta(await _service.post('/guard/alerts/${Uri.encodeComponent(alertaId)}/arrive'));
 
   @override

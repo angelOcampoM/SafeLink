@@ -10,6 +10,9 @@ class MemoriaAlertaGuardiaRepository implements AlertaGuardiaRepository {
   MemoriaAlertaGuardiaRepository(this._db);
   final MemoriaBaseDatos _db;
 
+  /// G-02 (D56): el último token que registró este guardia. Sirve para las pruebas.
+  String? ultimoTokenRegistrado;
+
   Guardia get _yo => _db.guardiaPorId(_db.yo.id);
 
   @override
@@ -78,6 +81,11 @@ class MemoriaAlertaGuardiaRepository implements AlertaGuardiaRepository {
     final id = _db.yo.id;
     _db.perfiles[id] = _db.perfiles[id]!.copyWith(ultimaUbicacion: ubicacion, ultimaUbicacionEn: _db.reloj());
     _db.avisar();
+  }
+
+  @override
+  Future<void> registrarDispositivo(String token) async {
+    ultimoTokenRegistrado = token;
   }
 
   @override

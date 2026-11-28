@@ -131,6 +131,7 @@ class AlertaGuardiaEspia implements AlertaGuardiaRepository {
   final aceptadas = <String>[];
   final llegadas = <String>[];
   final ubicaciones = <PuntoGeo>[];
+  final tokensRegistrados = <String>[];
 
   @override
   Future<Guardia> obtenerMiPerfil() async => guardia;
@@ -156,6 +157,9 @@ class AlertaGuardiaEspia implements AlertaGuardiaRepository {
 
   @override
   Future<void> actualizarMiUbicacion(PuntoGeo ubicacion) async => ubicaciones.add(ubicacion);
+
+  @override
+  Future<void> registrarDispositivo(String token) async => tokensRegistrados.add(token);
 
   @override
   Future<Alerta> marcarLlegada(String alertaId) async {

@@ -1,9 +1,9 @@
 # SafeLink — Plan de pruebas
 
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
-cubre. **85 casos: 29 de Usuario, 29 de Guardia y 27 de Administrador.**
+cubre. **91 casos: 29 de Usuario, 35 de Guardia y 27 de Administrador.**
 
-Estado al 28/11/2026 · rama `feat/G-04-foto` · **464 pruebas pasan**,
+Estado al 28/11/2026 · rama `feat/LOGIC-01-push` · **526 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -49,7 +49,7 @@ Estado al 28/11/2026 · rama `feat/G-04-foto` · **464 pruebas pasan**,
 
 ---
 
-## Guardia de respuesta — 29 casos · 25 cubiertos · 4 📱
+## Guardia de respuesta — 35 casos · 31 cubiertos · 4 📱
 
 | Historia | Qué comprueba | Tipo | | Prueba |
 |---|---|---|---|---|
@@ -61,6 +61,12 @@ Estado al 28/11/2026 · rama `feat/G-04-foto` · **464 pruebas pasan**,
 | G-02 | Envío solo a los guardias que corresponden | Integración | ✅ | `alertas_por_guardia_test` |
 | G-02 | Recepción en Android con el teléfono en silencio | Integración | 📱 | Requiere dispositivo |
 | G-02 | Recepción en iOS | Integración | 📱 | Requiere dispositivo |
+| G-02 | Lectura del payload del push y `idNotificacion` estable | Unitaria | ✅ | `aviso_alerta_test` |
+| G-02 | Registro del token tras el login, al renovarse y borrado local al cerrar sesión | Unitaria | ✅ | `registro_dispositivo_test` |
+| G-02 | El reintento por 429 se cancela si la sesión cambió de usuario o se cerró | Unitaria | ✅ | `registro_dispositivo_test` |
+| G-02 | El 429 lleva el `Retry-After` de la cabecera, o 60 s si falta, entre 1 s y 300 s | Unitaria | ✅ | `retry_after_test`, `errores_test` |
+| G-02 | Lectura de `validForSeconds`, `expiresAt` y del mensaje `alert_closed` | Unitaria | ✅ | `aviso_alerta_test`, `despacho_aviso_test` |
+| G-02 | Arranque sin configuración de Firebase | Unitaria | ✅ | `avisos_push_fcm_test` |
 | G-03 | Función de ordenamiento de alertas | Unitaria | ✅ | `regla_prioridad_test` |
 | G-03 | Información e indicadores de cada tarjeta | Interfaz | ✅ | `g03_filtros_listado_test`, `ds_componentes_test` |
 | G-03 | Estado vacío del listado | Interfaz | ✅ | `g03_recarga_guardia_test` |
@@ -145,7 +151,7 @@ prueba automática podía ver, porque viven en la frontera con el sistema operat
 
 ## Backend, tarjeta BE-04 (despacho de alertas al guardia)
 
-Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 85 casos del front. Ninguna de estas pruebas toca FCM real (D43).
+Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 91 casos del front. Ninguna de estas pruebas toca FCM real (D43).
 
 | Historia | Qué comprueba | Tipo | Prueba |
 |---|---|---|---|

@@ -826,6 +826,14 @@ estimado de llegada.
    campo, falla con su nombre en lugar de pasar. Solo compara los valores por defecto del
    código: un `.env` local no la afecta.
 
+## D56 · Registro de LOGIC-01: contrato, push y dependencias
+
+- **(a) Contrato de errores.** `backend/tests/unit/errores-contrato.test.ts` pasó de 7 a 8 códigos literales del front al agregar `DemasiadasPeticionesError` (`TOO_MANY_REQUESTS`). El front define ahora 10 códigos (los 8 literales más `NOT_FOUND` e `INVALID_STATE`) y el único extra del backend es `FORBIDDEN`; el mensaje de `TOO_MANY_REQUESTS` coincide carácter por carácter con `MESSAGES`.
+- **(b) Deprecaciones de FCM.** En `firebase_messaging` 17.1.0, `getToken()`, `deleteToken()` y `onTokenRefresh` están obsoletos. Sus reemplazos (`register()`, `unregister()`, `onRegistered`) trabajan con el Firebase Installation ID (FID), no con el token de FCM. El modo FID es opcional y la integración con tokens sigue vigente: el backend envía con `message.token` y el front registra ese token. Migrar a FID implicaría tocar el manifest, usar `register()`/`onRegistered` en el front y que el backend guarde y use el FID. **Decisión:** se aceptan las tres líneas `// ignore: deprecated_member_use` en `lib/datos/avisos_push_fcm.dart`; la migración a FID queda planificada como **LOGIC-06**, después de que cierren G-02, G-04 y G-06.
+- **(c) Dependencias.** LOGIC-01 agregó `firebase_core` 5.2.0 y `firebase_messaging` 17.1.0 a `pubspec.yaml`, con sus dependencias internas en `pubspec.lock`. El lote de deprecaciones no cambió ninguna versión.
+- **(d) Resto del registro de LOGIC-01.** Arranque sin `google-services.json` (se usa `AvisosPushApagados` y un solo log sin datos); registro del token con `PUT /users/me/device-token`; `401` sin reintento; `429` con `Retry-After` leído en la capa de datos, 60 s si falta y acotado entre 1 s y 300 s, con un solo reintento y confirmación de que sigue el mismo usuario y rol; borrado local del token en el logout; validación del `alertId` como UUID canónico; lectura de `validForSeconds` (duración) y `alert_closed` (cierre), con `expiresAt` solo informativo y sin descartar avisos por el reloj del teléfono (el vencimiento lo aplica FCM con el `ttl`); `priority: 'HIGH'` verificado en `fcm-notifier.ts`. FCM real no está verificado: queda para las pruebas en dispositivo P-01 y P-02.
+- `timeoutAfter` (`lib/datos/notificaciones_alerta.dart:64`, criterio 20(e)) es de C-L02-3 de LOGIC-02; LOGIC-02 lo reutiliza y no lo duplica.
+
 ---
 
 **Decisiones de diseño aún abiertas**

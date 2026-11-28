@@ -259,6 +259,10 @@ abstract final class ErrorJson {
       'NOT_FOUND' => NoEncontradoError(mensaje),
       'UNAUTHORIZED' => const SinSesionError(),
       'SERVICE_UNAVAILABLE' => const ServicioNoDisponibleError(),
+      // C-L01-3b: la espera viene de la cabecera `Retry-After`, ya puesta por la capa de datos.
+      'TOO_MANY_REQUESTS' => DemasiadasPeticionesError(
+          Duration(seconds: (j['retryAfterSeconds'] as num?)?.toInt() ?? 60),
+        ),
       final codigo => ErrorDominio('$codigo', mensaje),
     };
   }
