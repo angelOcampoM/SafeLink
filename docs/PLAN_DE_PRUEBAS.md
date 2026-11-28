@@ -77,6 +77,7 @@ Estado al 28/11/2026 · rama `feat/LOGIC-05-backend-cierre` · **526 pruebas pas
 | G-04 | Carga de los datos de la alerta seleccionada | Integración | ✅ | `detalle_alerta_view_model_test` |
 | G-04 | Indicación de evidencia incompleta | Interfaz | ✅ | `guardia_detalle_navegacion_test` |
 | G-04 | La foto se amplía a pantalla completa y se cierra | Interfaz | ✅ | `g04_foto_evidencia_test` |
+| G-04 | Visor de foto: doble toque centrado, reinicio de zoom al cerrar y área táctil de Cerrar | Interfaz | ✅ | `g04_foto_evidencia_test` |
 | G-04 | Ubicación no disponible cuando la alerta no trae ubicación | Interfaz | ✅ | `g04_foto_evidencia_test` |
 | G-05 | Botón de aceptar y cambio de estado | Interfaz | ✅ | `guardia_detalle_navegacion_test` |
 | G-05 | Reglas de aceptación | Unitaria | ✅ | `regla_alerta_test` |
