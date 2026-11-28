@@ -322,16 +322,40 @@ class HttpSafeLinkService extends ClienteApi {
     try {
       decodificado = jsonDecode(utf8.decode(res.bodyBytes));
     } on Object {
+      // Un 429 de un proxy también conserva la espera de la cabecera (C-L01-3b).
+      if (res.statusCode == 429) return _Resp(res.statusCode, _limiteExcedido(null, res.headers));
       return _Resp(res.statusCode, _sinConexion);
     }
     if (decodificado is! Map || (!decodificado.containsKey('data') && decodificado['error'] is! Map)) {
+      if (res.statusCode == 429) return _Resp(res.statusCode, _limiteExcedido(null, res.headers));
       return _Resp(res.statusCode, _sinConexion);
     }
     var cuerpoRespuesta = Json.from(decodificado);
+    // C-L01-3b: en un 429 la espera sale de la cabecera, no del cuerpo.
+    if (res.statusCode == 429) cuerpoRespuesta = _limiteExcedido(cuerpoRespuesta, res.headers);
     if (_publicas.contains(ruta) && cuerpoRespuesta['error'] == null) {
       cuerpoRespuesta = await _extraerTokens(cuerpoRespuesta);
     }
     return _Resp(res.statusCode, cuerpoRespuesta);
+  }
+
+  /// C-L01-3b: error de un `429` con la espera que pide el servidor.
+  ///
+  /// La cabecera `Retry-After` (segundos) manda; si falta, viene vacía, es negativa o no es un
+  /// entero, se usan 60 s. El cuerpo solo aporta el mensaje y su `retryAfterSeconds` se pisa.
+  static Json _limiteExcedido(Json? cuerpo, Map<String, String> cabeceras) {
+    final error = cuerpo?['error'];
+    final mensaje = error is Map && error['message'] is String
+        ? error['message'] as String
+        : 'Demasiados intentos. Espera un momento e intenta de nuevo.';
+    final segundos = int.tryParse((cabeceras['retry-after'] ?? '').trim());
+    return {
+      'error': {
+        'code': 'TOO_MANY_REQUESTS',
+        'message': mensaje,
+        'retryAfterSeconds': segundos != null && segundos >= 0 ? segundos : 60,
+      },
+    };
   }
 
   /// Petición multipart: el JSON va en `data` y, si se puede leer, el archivo en `photo`.
