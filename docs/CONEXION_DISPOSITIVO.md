@@ -359,12 +359,12 @@ Reglas del servidor que el cliente debe conocer **[Backend]**:
 ```
 
 - `urgent` es `"true"` si la alerta se disparó con doble clic de volumen (`shake`).
-- `validForSeconds` son los segundos que le quedaban al aviso cuando el servidor lo envió; es el mismo número que el `ttl` de Android. El front lo usa para `timeoutAfter`, acotado entre 60 s y `ACCEPT_TIMEOUT_SECONDS`.
+- `validForSeconds` son los segundos que le quedaban al aviso cuando el servidor lo envió; es el mismo número que el `ttl` de Android. Es una duración, no una hora.
 - `expiresAt` es solo informativo: el front no descarta avisos con el reloj del teléfono; el vencimiento lo aplica FCM con el `ttl`.
 - No trae nombre, teléfono ni ubicación: hay que pedir el detalle al servidor.
 - En Android el mensaje no incluye bloque de notificación: **la app debe construir la notificación local** al recibirlo (en primer plano y, con un manejador de segundo plano, en segundo plano). **[Recomendación, no verificada]** para el manejador de segundo plano y de app terminada: es la forma habitual de FCM, pero el comportamiento con la app cerrada depende del fabricante y de las restricciones de batería.
 - En iOS el mensaje trae `aps.alert` con título `SafeLink` y cuerpo `Nueva alerta cerca de ti` (texto fijo del backend) y `sound: default`; el sistema lo muestra si la app tiene permiso.
-- Prioridad `HIGH` en Android y `apns-priority: 10` en iOS; vida del mensaje en Android = `ACCEPT_TIMEOUT_SECONDS` (300 s por defecto): un aviso que llega después de ese tiempo ya no tiene sentido.
+- Prioridad `HIGH` en Android y `apns-priority: 10` en iOS; vida del mensaje en Android = los segundos restantes (`validForSeconds`), como máximo `ACCEPT_TIMEOUT_SECONDS` (300 s por defecto): un aviso que llega después de ese tiempo ya no tiene sentido.
 
 Cuando la alerta sale de `searching` (aceptación o escalamiento), llega un cierre:
 
@@ -372,7 +372,7 @@ Cuando la alerta sale de `searching` (aceptación o escalamiento), llega un cier
 { "type": "alert_closed", "alertId": "<uuid>" }
 ```
 
-El cierre solo lleva el id, va con prioridad `NORMAL`, sin `apns`, y retira la notificación de ese `alertId`. No abre la app. La app lo recibe en primer plano y en segundo plano por el manejador de FCM (LOGIC-01).
+El cierre solo lleva el id, va con prioridad `NORMAL`, sin `apns` y con `ttl = ACCEPT_TIMEOUT_SECONDS`. Regla del contrato: un `alert_closed` retira la notificación de ese `alertId` y no abre la app.
 
 ### 10.4 Android: canal de alarma, pantalla completa y permisos
 
