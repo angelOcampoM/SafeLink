@@ -2,7 +2,6 @@ package com.utez.safelink
 
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
@@ -29,12 +28,6 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
-        // R1 (LOGIC-02, decisión del dueño): al traer la app al frente, Android puede mostrar
-        // la captura de la última tarea. Se apaga esa captura desde API 33 para que no se vea
-        // ni un instante de una pantalla con datos de la alerta (D23). Antes de 33 no existe.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            setRecentsScreenshotEnabled(false)
-        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
