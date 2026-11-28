@@ -6,6 +6,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// G-02 (D56): el push de Firebase se arma solo si el configurador dejó el archivo (nunca se
+// versiona). Sin él, la app compila y arranca; AvisosPushFcm devuelve la versión apagada.
+val hayGoogleServices = file("google-services.json").exists()
+if (hayGoogleServices) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("SafeLink: sin android/app/google-services.json; el push queda apagado.")
+}
+
 // Firma de release (FIRMA-01): los datos viven en android/key.properties, que nunca se versiona
 // (ver android/key.properties.example y docs/FIRMA_Y_EMPAQUETADO.md). El keystore vive fuera del repo.
 val keystorePropertiesFile = rootProject.file("key.properties")
