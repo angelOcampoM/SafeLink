@@ -29,6 +29,9 @@ dependencies:
   # G-06 (CR-F04): abrir la ruta en Google Maps. Paquete oficial de Flutter para enlaces.
   url_launcher: ^6.3.3
   flutter_secure_storage: ^11.2.0
+  # G-02 (D56): push del guardia con Firebase Cloud Messaging.
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:
