@@ -14,6 +14,41 @@ on:
     branches: [develop, main]
 
 jobs:
+  # GitFlow: a `main` solo se llega desde `develop`. El 26/11 un PR fusionó una rama de
+  # feature directo a main (#79) y nadie se dio cuenta hasta días después; esa vez no costó
+  # nada porque main acabó contenido en develop, pero si las ramas hubieran divergido habría
+  # que reconciliarlas a mano.
+  #
+  # Esto NO lo puede evitar la protección de rama de GitHub: sus reglas controlan QUIÉN
+  # fusiona y CÓMO, pero no DESDE QUÉ rama. Por eso la comprobación vive aquí.
+  #
+  # Solo mira los PR hacia main; los de develop ni se enteran.
+  flujo:
+    name: Flujo de ramas
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: A main solo se entra desde develop
+        run: |
+          origen="${{ github.head_ref }}"
+          echo "Este PR va de '$origen' hacia 'main'."
+          if [ "$origen" = "develop" ]; then
+            echo "✓ Correcto según GitFlow: es la liberación normal."
+            exit 0
+          fi
+          # Una rama hotfix/* es la excepción prevista: una corrección urgente sobre lo
+          # publicado. Tiene que volver también a develop, pero eso no se puede comprobar aquí.
+          case "$origen" in
+            hotfix/*)
+              echo "✓ Es un hotfix. Recuerda fusionarlo TAMBIÉN en develop."
+              exit 0
+              ;;
+          esac
+          echo "::error::'$origen' no puede fusionarse en main. Según GitFlow, a main solo se"
+          echo "::error::llega desde develop (liberación) o desde hotfix/* (corrección urgente)."
+          echo "::error::Cambia la base de este PR a 'develop'."
+          exit 1
+
   app:
     name: App · análisis estático y pruebas
     runs-on: ubuntu-latest
