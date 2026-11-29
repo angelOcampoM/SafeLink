@@ -95,6 +95,18 @@ const urlOsrm = String.fromEnvironment('RUTA_OSRM_URL');
 /// escritorio y pruebas se usan los simulados y la demo sigue funcionando igual.
 bool get enTelefono => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
+/// G-02: la notificación local de primer plano usa el mismo tope de aceptación que la app
+/// (`minutosAceptacion`, C-L02-3). El isolate de segundo plano no tiene `Configuracion` y
+/// usa el valor por defecto.
+NotificacionesAlerta notificacionesDeAvisos({
+  required bool conAvisosNativos,
+  required PantallaBloqueo bloqueo,
+  required Configuracion config,
+}) =>
+    conAvisosNativos
+        ? NotificacionesAlertaLocales(bloqueo: bloqueo, minutosAceptacion: config.minutosAceptacion)
+        : const NotificacionesAlertaApagadas();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // En release/profile solo se acepta https://; si no, se queda en modo memoria.
@@ -103,15 +115,19 @@ Future<void> main() async {
     debugPrint('API_URL ignorada: en release/profile debe empezar con https://. Se usa el modo simulado.');
   }
   final conAvisosNativos = enTelefono && Platform.isAndroid;
+  const configuracion = Configuracion.porDefecto;
   final pantallaBloqueo = conAvisosNativos ? PantallaBloqueoCanal() : const PantallaBloqueoApagada();
-  final notificaciones = conAvisosNativos
-      ? NotificacionesAlertaLocales(bloqueo: pantallaBloqueo)
-      : const NotificacionesAlertaApagadas();
+  final notificaciones = notificacionesDeAvisos(
+    conAvisosNativos: conAvisosNativos,
+    bloqueo: pantallaBloqueo,
+    config: configuracion,
+  );
   // G-02 (DEC-09): la ruta visible se publica para decidir si el aviso se muestra.
   final rutaActual = ValueNotifier<String>(AppRoutes.login);
   final dependencias = Dependencias.crear(
     usarNube: urlApi.isNotEmpty ? urlSegura : usarNube,
     tasaFallo: tasaFallo,
+    config: configuracion,
     urlApi: urlSegura ? urlApi : '',
     sesionGuardada: DispositivoSesionGuardada(),
     almacenTokens: DispositivoAlmacenTokens(),
