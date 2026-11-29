@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G-02 (LOGIC-02 · P-15): el sonido propio no debe desaparecer en release por R8.
+     El archivo alerta_guardia.ogg lo aporta el equipo; mientras no esté se usa la alarma
+     del sistema, pero la regla se deja lista para cuando llegue. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/alerta_guardia" />
