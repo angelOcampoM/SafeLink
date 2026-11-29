@@ -65,6 +65,7 @@ import 'presentacion/guardia/alarma_bloqueo.dart';
 import 'presentacion/guardia/coordinador_avisos.dart';
 import 'presentacion/guardia/registro_dispositivo.dart';
 import 'presentacion/guardia/seguimiento_guardia.dart';
+import 'presentacion/guardia/widgets/capa_alarma_bloqueo.dart';
 import 'presentacion/sesion/sesion_view_model.dart';
 import 'presentacion/usuario/captura_evidencia.dart';
 import 'presentacion/usuario/disparo_rapido.dart';
@@ -546,7 +547,10 @@ class _SafeLinkAppState extends State<SafeLinkApp> {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => AlarmaBloqueoScope(
           alarma: widget.dependencias.alarma,
-          child: child ?? const SizedBox.shrink(),
+          child: CapaAlarmaBloqueo(
+            alarma: widget.dependencias.alarma,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
         routerConfig: _router,
       ),

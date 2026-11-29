@@ -62,11 +62,13 @@ void main() {
 
   testWidgets('con el teléfono bloqueado no navega hasta que el guardia desbloquea', (tester) async {
     final deps = await armar(tester, tocada: 'alt-102', bloqueada: true);
+    await tester.runAsync(() => deps.sesion.iniciarSesion('guardia@safelink.mx', 'SafeLink1'));
     final router = crearRouter(deps.sesion, deps.fabrica);
 
     await tester.pumpWidget(SafeLinkApp(dependencias: deps, router: router, simular: false));
-    await tester.pumpAndSettle();
-    await entrar(tester, 'guardia@safelink.mx');
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     expect(deps.alarma.activa, isTrue);
     expect(deps.apertura.alertaId, isNull);
