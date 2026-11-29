@@ -209,7 +209,7 @@ G-03 **ya dice** "doble clic de volumen" (`docs/HISTORIAS_DE_USUARIO.md:167`). L
   - `DetalleAlertaPage` tolera `location` nula: la distancia es opcional (`presentacion/guardia/widgets/detalle_guardia.dart:78,87`).
 - **Riesgos:**
   - La foto de evidencia sigue visible para el guardia en su historial (`alert_detail_sheet.dart:57-74`): riesgo aceptado, porque es evidencia de su propio servicio. Su acceso queda sujeto a las reglas de la foto (ruta autenticada, sección "Pendientes de seguridad").
-  - `NavegacionPage` no maneja `no_response` ni `resolved_by_admin`: si el stream de una alerta del guardia emite `resolved_by_admin` tras escalarse, se pinta la vista de ruta con `location` nula y distancia 0 (`navegacion_page.dart:63`). El comportamiento del front ya existía; con ubicación nula se agrava.
+  - `NavegacionPage` no maneja `no_response` ni `resolved_by_admin`: si el stream de una alerta del guardia emite `resolved_by_admin` tras escalarse, se pinta la vista de ruta con `location` nula y distancia 0 (`navegacion_page.dart:63`). El comportamiento del front ya existía; con ubicación nula se agrava. *(Resuelto en UI-01: `NavegacionPage` muestra `AlertaTerminadaView` para `sinRespuesta` y `resueltaPorAdmin`, y `TarjetaUsuarioDistancia` muestra "Calculando ubicación…" cuando `distancia == null` en lugar de `0 m`.)*
 
 ## D24 · Prioridad y temporizadores con la hora del servidor
 

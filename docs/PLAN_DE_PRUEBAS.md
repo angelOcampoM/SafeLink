@@ -1,9 +1,9 @@
 # SafeLink — Plan de pruebas
 
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
-cubre. **100 casos: 29 de Usuario, 44 de Guardia y 27 de Administrador.**
+cubre. **106 casos: 29 de Usuario, 50 de Guardia y 27 de Administrador.**
 
-Estado al 28/11/2026 · rama `feat/LOGIC-04-ruta` · **575 pruebas pasan**,
+Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **586 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -49,7 +49,7 @@ Estado al 28/11/2026 · rama `feat/LOGIC-04-ruta` · **575 pruebas pasan**,
 
 ---
 
-## Guardia de respuesta — 44 casos · 38 cubiertos · 6 📱
+## Guardia de respuesta — 50 casos · 43 cubiertos · 7 📱
 
 | Historia | Qué comprueba | Tipo | | Prueba |
 |---|---|---|---|---|
@@ -80,6 +80,7 @@ Estado al 28/11/2026 · rama `feat/LOGIC-04-ruta` · **575 pruebas pasan**,
 | G-04 | Visor de foto: doble toque centrado, reinicio de zoom al cerrar y área táctil de Cerrar | Interfaz | ✅ | `g04_foto_evidencia_test` |
 | G-04 | Ubicación no disponible cuando la alerta no trae ubicación | Interfaz | ✅ | `g04_foto_evidencia_test` |
 | G-04 | Escena del mapa con el punto del usuario, el rumbo y la falta de ubicación | Unitaria | ✅ | `escena_mapa_test`, `detalle_alerta_view_model_test` |
+| G-04 | El detalle muestra el mapa con el cono cuando hay rumbo y sin cono cuando no lo hay | Interfaz | ✅ | `mapa_safelink_test` |
 | G-05 | Botón de aceptar y cambio de estado | Interfaz | ✅ | `guardia_detalle_navegacion_test` |
 | G-05 | Reglas de aceptación | Unitaria | ✅ | `regla_alerta_test` |
 | G-05 | Aceptación simultánea desde dos dispositivos | Integración | ✅ | `detalle_alerta_view_model_test` |
@@ -94,6 +95,11 @@ Estado al 28/11/2026 · rama `feat/LOGIC-04-ruta` · **575 pruebas pasan**,
 | G-06 | Ruta por calles con OSRM y vuelta a la línea recta si falla | Unitaria | ✅ | `proveedor_ruta_osrm_test` |
 | G-06 | La ruta se recalcula al moverse el usuario, con un cálculo a la vez | Unitaria | ✅ | `navegacion_view_model_test` |
 | G-06 | Ruta por calles en el teléfono | Integración | 📱 | Solo con `RUTA_OSRM_URL` |
+| G-06 | La navegación muestra la ruta y el texto "Línea recta" | Interfaz | ✅ | `mapa_safelink_test` |
+| G-06 | La cámara sigue los puntos y "Centrar" aparece al mover el mapa | Interfaz | ✅ | `mapa_safelink_test` (y 📱 P-20) |
+| G-06 | Vista de final para Sin respuesta y Resuelta por administrador | Interfaz | ✅ | `g06_navegacion_final_test` |
+| G-06 | Calculando ubicación… sin tiempo estimado mientras no hay distancia | Interfaz | ✅ | `g06_navegacion_final_test` |
+| G-06 | Atribución visible en el mapa real | Interfaz | 📱 | Requiere teléfono y teselas |
 | G-07 | Validación de la geocerca | Unitaria | ✅ | `regla_geocerca_test` |
 | G-07 | Estado del botón "Llegué" | Interfaz | ✅ | `guardia_detalle_navegacion_test` |
 | G-07 | Registro de la llegada | Integración | ✅ | `guardia_detalle_navegacion_test`, `navegacion_view_model_test` |
@@ -134,7 +140,7 @@ Estado al 28/11/2026 · rama `feat/LOGIC-04-ruta` · **575 pruebas pasan**,
 
 ---
 
-## Los 6 casos que no se pueden automatizar
+## Los 7 casos que no se pueden automatizar
 
 Son los marcados 📱 en la tabla del guardia. Necesitan servicios externos que el
 proyecto todavía no tiene: notificaciones push reales (FCM), teselas de un mapa
@@ -149,6 +155,7 @@ además no existe (no hay carpeta `ios/`).
 | G-06 | Mapa real en el teléfono | Un teléfono con red y teselas (OSM o un servidor propio) |
 | G-06 | Apertura de la ruta en Google Maps | Clave de Google Maps y `url_launcher` |
 | G-06 | Ruta por calles en el teléfono | Un servidor OSRM con `RUTA_OSRM_URL` |
+| G-06 | Atribución visible en el mapa real | Un teléfono con red y teselas (OSM o un servidor propio) |
 
 **Acuerdo del equipo:** quedan marcados como *prueba manual en dispositivo*. Se
 ejecutan una vez cuando existan esas credenciales y se adjunta la captura como
@@ -163,7 +170,7 @@ prueba automática podía ver, porque viven en la frontera con el sistema operat
 
 ## Backend, tarjeta BE-04 (despacho de alertas al guardia)
 
-Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 100 casos del front. Ninguna de estas pruebas toca FCM real (D43).
+Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 106 casos del front. Ninguna de estas pruebas toca FCM real (D43).
 
 | Historia | Qué comprueba | Tipo | Prueba |
 |---|---|---|---|
