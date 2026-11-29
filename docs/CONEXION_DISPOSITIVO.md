@@ -349,14 +349,30 @@ Reglas del servidor que el cliente debe conocer **[Backend]**:
 **[Backend]** Mensaje **solo de datos**, valores en texto:
 
 ```json
-{ "type": "alert", "alertId": "<uuid>", "urgent": "false" }
+{
+  "type": "alert",
+  "alertId": "<uuid>",
+  "urgent": "false",
+  "expiresAt": "2026-11-28T18:05:00.000Z",
+  "validForSeconds": "87"
+}
 ```
 
 - `urgent` es `"true"` si la alerta se disparó con doble clic de volumen (`shake`).
+- `validForSeconds` son los segundos que le quedaban al aviso cuando el servidor lo envió; es el mismo número que el `ttl` de Android. Es una duración, no una hora.
+- `expiresAt` es solo informativo: el front no descarta avisos con el reloj del teléfono; el vencimiento lo aplica FCM con el `ttl`.
 - No trae nombre, teléfono ni ubicación: hay que pedir el detalle al servidor.
 - En Android el mensaje no incluye bloque de notificación: **la app debe construir la notificación local** al recibirlo (en primer plano y, con un manejador de segundo plano, en segundo plano). **[Recomendación, no verificada]** para el manejador de segundo plano y de app terminada: es la forma habitual de FCM, pero el comportamiento con la app cerrada depende del fabricante y de las restricciones de batería.
 - En iOS el mensaje trae `aps.alert` con título `SafeLink` y cuerpo `Nueva alerta cerca de ti` (texto fijo del backend) y `sound: default`; el sistema lo muestra si la app tiene permiso.
-- Prioridad `HIGH` en Android y `apns-priority: 10` en iOS; vida del mensaje en Android = `ACCEPT_TIMEOUT_SECONDS` (300 s por defecto): un aviso que llega después de ese tiempo ya no tiene sentido.
+- Prioridad `HIGH` en Android y `apns-priority: 10` en iOS; vida del mensaje en Android = los segundos restantes (`validForSeconds`), como máximo `ACCEPT_TIMEOUT_SECONDS` (300 s por defecto): un aviso que llega después de ese tiempo ya no tiene sentido.
+
+Cuando la alerta sale de `searching` (aceptación o escalamiento), llega un cierre:
+
+```json
+{ "type": "alert_closed", "alertId": "<uuid>" }
+```
+
+El cierre solo lleva el id, va con prioridad `NORMAL`, sin `apns` y con `ttl = ACCEPT_TIMEOUT_SECONDS`. Regla del contrato: un `alert_closed` retira la notificación de ese `alertId` y no abre la app.
 
 ### 10.4 Android: canal de alarma, pantalla completa y permisos
 
@@ -383,7 +399,8 @@ Todo esto es **[Recomendación, no verificada]**: no existe aún en `lib/` ni en
 2. Pedir `GET /guard/alerts/:id` (o abrir el canal `guard/alerts/:id`). **Nunca confiar en el push para autorizar o mostrar datos:** el servidor revalida visibilidad, turno, cobertura y que no esté ignorada.
 3. `404 NOT_FOUND` (`La alerta ya no existe`): otro guardia la tomó, se escaló, la cerraron o ya no es visible para este guardia. Mostrar que ya no está disponible.
 4. Si sigue en `searching`, el guardia puede aceptar (`POST /guard/alerts/:id/accept`) o ignorarla (`POST /guard/alerts/:id/ignore`). `409 ALERT_TAKEN` significa que otro llegó antes.
-5. El push es un complemento: el listado en vivo viene del canal `guard/alerts` (SSE), que el cliente debe reconectar al abrirse la app (D26).
+5. Si la alerta se acepta o se escala, el backend manda `alert_closed` y la notificación se retira. Un cierre no abre la app; si el detalle está abierto, la pantalla debe mostrar que la alerta ya no está disponible y volver al listado.
+6. El push es un complemento: el listado en vivo viene del canal `guard/alerts` (SSE), que el cliente debe reconectar al abrirse la app (D26).
 
 ### 10.7 Cómo probar sin FCM
 

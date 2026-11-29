@@ -148,14 +148,17 @@ export function buildApp(config: Config, deps: AppDependencies = {}): FastifyIns
       logger: app.log,
       timeZone: config.TZ_SHIFTS,
       maxTokensPerAlert: config.PUSH_MAX_TOKENS_PER_ALERT,
+      acceptTimeoutSeconds: config.ACCEPT_TIMEOUT_SECONDS,
       enabled: deps.push !== undefined || config.PUSH_PROVIDER === 'fcm',
     });
-    const onAlertChanged = ({ userId, alertId, dispatch, published }: AlertChange): void => {
+    const onAlertChanged = ({ userId, alertId, dispatch, published, leftSearching }: AlertChange): void => {
       bus.publish(alertsTopicForUser(userId));
       bus.publish(alertTopic(alertId));
       if (dispatch) bus.publish(dispatchTopic);
       // Fire-and-forget, después del commit: la respuesta no espera al push.
       if (published) alertDispatcher.notifyPublished(alertId);
+      // DEC-10: la alerta ya no se puede aceptar; se retira el aviso en los teléfonos.
+      if (leftSearching) alertDispatcher.notifyClosed(alertId);
     };
     const alerts = createAlertsService({
       prisma,
@@ -194,6 +197,9 @@ export function buildApp(config: Config, deps: AppDependencies = {}): FastifyIns
         bus.publish(alertTopic(alertId)); // el detalle del guardia la ve escalada
         // Salió de `searching`: desaparece del listado de los guardias (D34).
         if (from !== 'guard_arrived') bus.publish(dispatchTopic);
+        // DEC-10: desde `searching` (o `no_response`) el aviso push ya no sirve y se retira.
+        // Desde `guard_arrived` no: esa alerta ya no tenía avisos de búsqueda.
+        if (from !== 'guard_arrived') alertDispatcher.notifyClosed(alertId);
         if (guardId) bus.publish(guardTopic(guardId)); // el guardia que atendía queda libre (D36)
         bus.publish(escalatedTopic); // entra a la bandeja del admin
       },

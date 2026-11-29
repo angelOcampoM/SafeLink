@@ -16,6 +16,8 @@ const API = '/api/v1';
 const ZONA = 'America/Mexico_City';
 const CENTRO = { lat: 18.84, lng: -99.18 };
 const FUERA = { lat: 18.95, lng: -99.18 };
+/** ACCEPT_TIMEOUT_SECONDS con el que se arma el despachador en estas pruebas (LOGIC-05). */
+const ACEPTACION = 300;
 
 let db: ContextoDb;
 let passwordHash: string;
@@ -44,6 +46,19 @@ async function esperar(cond: () => boolean, tope = 5000): Promise<void> {
 const esperarLlamadas = (rec: { calls: unknown[] }, n: number) => esperar(() => rec.calls.length >= n);
 /** Para afirmar ausencia: deja asentar el despacho asíncrono un lapso acotado. */
 const asentar = () => sleep(250);
+
+/**
+ * LOGIC-05: el aviso de una alerta lleva, además del payload de siempre, `expiresAt` (ISO-8601
+ * UTC) y `validForSeconds` (texto con los segundos que le quedan, iguales al `ttl`).
+ */
+function esperarAviso(call: PushAlertInput | undefined, tokens: string[], alertId: string, urgent = false): void {
+  expect(call).toMatchObject({ tokens, alertId, urgent });
+  expect(call?.expiresAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  const restantes = Number(call?.validForSeconds);
+  expect(Number.isInteger(restantes)).toBe(true);
+  expect(restantes).toBeGreaterThan(0);
+  expect(restantes).toBeLessThanOrEqual(ACEPTACION);
+}
 
 interface Guardia { id: string; email: string; token: string; access: string }
 
@@ -117,9 +132,16 @@ function despachadorDirecto(push: PushNotifier, extra: { max?: number; enabled?:
   const logger = extra.logger ?? espiaLogger();
   const dispatcher = createAlertDispatcher({
     prisma: db.prisma, push, devices: createDevicesService({ prisma: db.prisma }), logger,
-    timeZone: ZONA, maxTokensPerAlert: extra.max ?? 500, enabled: extra.enabled ?? true,
+    timeZone: ZONA, maxTokensPerAlert: extra.max ?? 500, acceptTimeoutSeconds: ACEPTACION,
+    enabled: extra.enabled ?? true,
   });
   return { dispatcher, logger };
+}
+
+/** El escalamiento de la app (BE-05) o un error claro si no está expuesto. */
+function escalamiento() {
+  if (!app.escalation) throw new Error('La app no expone el escalamiento');
+  return app.escalation;
 }
 
 async function alertaBuscando(extra: Record<string, unknown> = {}) {
@@ -144,13 +166,13 @@ beforeEach(async () => {
 });
 
 describe('push al crear la alerta (D44)', () => {
-  it('alerta con ubicación: un push a la guardia en radio/turno con payload {tokens, alertId, urgent:false} (tap)', async () => {
+  it('alerta con ubicación: un push a la guardia en radio/turno con tokens, alertId, urgencia y vencimiento (tap)', async () => {
     const g = await crearGuardia();
     const d = await crearDueno();
     const res = await crear(d.access, cuerpo());
     expect(res.status).toBe(201);
     await esperarLlamadas(notifier, 1);
-    expect(notifier.calls).toEqual([{ tokens: [g.token], alertId: res.body.data.id, urgent: false }]);
+    esperarAviso(notifier.calls[0], [g.token], res.body.data.id);
   });
 
   it.each([
@@ -180,11 +202,13 @@ describe('push al crear la alerta (D44)', () => {
       request(app.server).post(`${API}/alerts/${id}/locations`).set('Authorization', `Bearer ${d.access}`).send({ location });
     expect((await loc(CENTRO)).status).toBe(200);
     await esperarLlamadas(notifier, 1);
-    expect(notifier.calls).toEqual([{ tokens: [g.token], alertId: id, urgent: false }]);
+    esperarAviso(notifier.calls[0], [g.token], id);
 
     expect((await loc({ lat: 18.8402, lng: -99.1801 })).status).toBe(200);
     await asentar();
     expect(notifier.calls).toHaveLength(1);
+    // Moverse estando en `searching` no cierra el aviso (criterio 5).
+    expect(notifier.closedCalls).toHaveLength(0);
   });
 
   it('un solo sendAlert con tokens de varios guardias y de varios dispositivos, sin repetidos', async () => {
@@ -257,7 +281,7 @@ describe('destinatarios (D44, D22, D42)', () => {
     await db.prisma.alertIgnore.create({ data: { guardId: ignora.id, alertId: a.id } });
     const { dispatcher } = despachadorDirecto(notifier);
     await dispatcher.dispatchAlert(a.id);
-    expect(notifier.calls).toEqual([{ tokens: [quien.token], alertId: a.id, urgent: false }]);
+    esperarAviso(notifier.calls[0], [quien.token], a.id);
   });
 
   it('si todas ignoraron no se envía', async () => {
@@ -306,7 +330,7 @@ describe('estado de la alerta al despachar (dispatchAlert directo)', () => {
     const a = await alertaBuscando({ triggerMethod: 'shake' });
     const { dispatcher } = despachadorDirecto(notifier);
     await dispatcher.dispatchAlert(a.id);
-    expect(notifier.calls).toEqual([{ tokens: [g.token], alertId: a.id, urgent: true }]);
+    esperarAviso(notifier.calls[0], [g.token], a.id, true);
   });
 });
 
@@ -419,6 +443,7 @@ describe('el push no afecta a la respuesta HTTP', () => {
         llamadas.push(i);
         return new Promise<PushResult>((r) => { liberar = r; });
       },
+      sendAlertClosed: () => Promise.resolve({ sent: 0, failed: 0, invalidTokens: [] }),
     };
     app = armarApp(lento);
     await app.ready();
@@ -439,6 +464,7 @@ describe('el push no afecta a la respuesta HTTP', () => {
       let intentos = 0;
       const roto: PushNotifier = {
         sendAlert: () => { intentos += 1; return Promise.reject(new Error('TOKEN-SECRETO falló')); },
+        sendAlertClosed: () => Promise.resolve({ sent: 0, failed: 0, invalidTokens: [] }),
       };
       app = armarApp(roto);
       await app.ready();
@@ -459,7 +485,10 @@ describe('el push no afecta a la respuesta HTTP', () => {
     const g = await crearGuardia();
     const a = await alertaBuscando();
     class FalloRaro extends Error { override name = 'FalloRaro'; }
-    const roto: PushNotifier = { sendAlert: () => Promise.reject(new FalloRaro(`secreto ${g.token} 18.84 7770000000`)) };
+    const roto: PushNotifier = {
+      sendAlert: () => Promise.reject(new FalloRaro(`secreto ${g.token} 18.84 7770000000`)),
+      sendAlertClosed: () => Promise.resolve({ sent: 0, failed: 0, invalidTokens: [] }),
+    };
     const { dispatcher, logger } = despachadorDirecto(roto);
     expect(dispatcher.notifyPublished(a.id)).toBeUndefined();
     await esperar(() => logger.entradas.length > 0);
@@ -472,7 +501,10 @@ describe('el push no afecta a la respuesta HTTP', () => {
   it('un valor no-Error rechazado se registra por su typeof', async () => {
     await crearGuardia();
     const a = await alertaBuscando();
-    const roto: PushNotifier = { sendAlert: () => Promise.reject('texto-secreto') };
+    const roto: PushNotifier = {
+      sendAlert: () => Promise.reject('texto-secreto'),
+      sendAlertClosed: () => Promise.resolve({ sent: 0, failed: 0, invalidTokens: [] }),
+    };
     const { dispatcher, logger } = despachadorDirecto(roto);
     dispatcher.notifyPublished(a.id);
     await esperar(() => logger.entradas.length > 0);
@@ -484,7 +516,7 @@ describe('el push no afecta a la respuesta HTTP', () => {
     const prismaRoto = { alert: { findUnique: () => Promise.reject(new TypeError('boom')) } } as never;
     const dispatcher = createAlertDispatcher({
       prisma: prismaRoto, push: notifier, devices: createDevicesService({ prisma: db.prisma }), logger,
-      timeZone: ZONA, maxTokensPerAlert: 10, enabled: true,
+      timeZone: ZONA, maxTokensPerAlert: 10, acceptTimeoutSeconds: ACEPTACION, enabled: true,
     });
     const id = '3f2b8c1e-9a4d-4e6b-8f10-2c7d5a9b0e11';
     dispatcher.notifyPublished(id);
@@ -512,13 +544,126 @@ describe('logs del despachador', () => {
   });
 });
 
+describe('vencimiento del aviso (LOGIC-05)', () => {
+  it('expiresAt = statusChangedAt + ACCEPT_TIMEOUT y validForSeconds con lo que queda (criterio 1)', async () => {
+    await crearGuardia();
+    const d = await crearDueno();
+    const res = await crear(d.access, cuerpo());
+    expect(res.status).toBe(201);
+    await esperarLlamadas(notifier, 1);
+
+    const alerta = await db.prisma.alert.findUniqueOrThrow({ where: { id: res.body.data.id } });
+    const call = notifier.calls[0];
+    expect(Date.parse(call?.expiresAt ?? '')).toBe(alerta.statusChangedAt.getTime() + ACEPTACION * 1000);
+    const restantes = Number(call?.validForSeconds);
+    expect(restantes).toBeGreaterThan(0);
+    expect(restantes).toBeLessThanOrEqual(ACEPTACION);
+    // La alerta acaba de nacer: le queda casi todo el plazo.
+    expect(restantes).toBeGreaterThan(ACEPTACION - 5);
+  });
+
+  it('un aviso ya vencido no se envía (criterio 2)', async () => {
+    await crearGuardia();
+    const a = await alertaBuscando({ statusChangedAt: new Date(Date.now() - (ACEPTACION + 1) * 1000) });
+    const { dispatcher } = despachadorDirecto(notifier);
+    await dispatcher.dispatchAlert(a.id);
+    expect(notifier.calls).toHaveLength(0);
+  });
+});
+
+describe('aviso de cierre (DEC-10, C-L05-3)', () => {
+  it('aceptar una alerta en searching envía un solo alert_closed a sus destinatarios, incluido quien la ignoró (criterio 3)', async () => {
+    const acepta = await crearGuardia();
+    const ignora = await crearGuardia();
+    const lejos = await crearGuardia({ centro: FUERA, radio: 1000 });
+    const d = await crearDueno();
+    const res = await crear(d.access, cuerpo());
+    expect(res.status).toBe(201);
+    const id = res.body.data.id as string;
+    await esperarLlamadas(notifier, 1);
+
+    // Recibe el aviso y lo ignora: aun así debe recibir el cierre.
+    expect(
+      (await request(app.server).post(`${API}/guard/alerts/${id}/ignore`).set('Authorization', `Bearer ${ignora.access}`)).status,
+    ).toBe(200);
+    expect(
+      (await request(app.server).post(`${API}/guard/alerts/${id}/accept`).set('Authorization', `Bearer ${acepta.access}`)).status,
+    ).toBe(200);
+
+    await esperar(() => notifier.closedCalls.length >= 1);
+    await asentar();
+    expect(notifier.closedCalls).toHaveLength(1);
+    const cierre = notifier.closedCalls[0];
+    expect(cierre?.alertId).toBe(id);
+    expect([...(cierre?.tokens ?? [])].sort()).toEqual([acepta.token, ignora.token].sort());
+    expect(cierre?.tokens).not.toContain(lejos.token);
+    expect(cierre?.ttlSeconds).toBeGreaterThanOrEqual(1);
+    expect(cierre?.ttlSeconds).toBeLessThanOrEqual(ACEPTACION);
+  });
+
+  it('escalar desde searching envía el cierre (criterio 4)', async () => {
+    const g = await crearGuardia();
+    const d = await crearDueno();
+    const res = await crear(d.access, cuerpo());
+    expect(res.status).toBe(201);
+    const id = res.body.data.id as string;
+    await esperarLlamadas(notifier, 1);
+    await db.prisma.alert.update({
+      where: { id },
+      data: { statusChangedAt: new Date(Date.now() - (ACEPTACION + 1) * 1000) },
+    });
+
+    await escalamiento().sweep();
+
+    await esperar(() => notifier.closedCalls.length >= 1);
+    expect(notifier.closedCalls).toHaveLength(1);
+    expect(notifier.closedCalls[0]?.alertId).toBe(id);
+    expect(notifier.closedCalls[0]?.tokens).toEqual([g.token]);
+  });
+
+  it('escalar desde guard_arrived no envía cierre (criterio 4)', async () => {
+    const g = await crearGuardia();
+    const d = await crearDueno();
+    const res = await crear(d.access, cuerpo());
+    expect(res.status).toBe(201);
+    const id = res.body.data.id as string;
+    await esperarLlamadas(notifier, 1);
+    // Llegó y el usuario no confirmó: la alerta ya no tenía avisos de búsqueda que retirar.
+    await db.prisma.alert.update({
+      where: { id },
+      data: { status: 'guard_arrived', guardId: g.id, statusChangedAt: new Date(Date.now() - 901_000) },
+    });
+
+    await escalamiento().sweep();
+    await asentar();
+
+    expect((await db.prisma.alert.findUniqueOrThrow({ where: { id } })).status).toBe('escalated');
+    expect(notifier.closedCalls).toHaveLength(0);
+  });
+
+  it('el log del cierre solo lleva ids y conteos (criterio 8)', async () => {
+    const g = await crearGuardia();
+    const al = await alertaBuscando();
+    await db.prisma.alert.update({
+      where: { id: al.id },
+      data: { status: 'in_progress', guardId: g.id, statusChangedAt: new Date() },
+    });
+    const { dispatcher, logger } = despachadorDirecto(notifier);
+    await dispatcher.dispatchClosed(al.id);
+    const texto = JSON.stringify(logger.entradas);
+    expect(texto).not.toContain(g.token);
+    expect(logger.entradas.at(-1)?.obj).toEqual({ alertId: al.id, recipients: 1, sent: 1, failed: 0 });
+  });
+});
+
 describe('despachador desactivado', () => {
   it('enabled=false no consulta la base ni envía', async () => {
     const push = createRecordingNotifier();
     const prohibido = new Proxy({}, { get() { throw new Error('no debe consultar'); } }) as never;
     const devices = { findLiveDevices: vi.fn(), deleteTokensOf: vi.fn() };
     const dispatcher = createAlertDispatcher({
-      prisma: prohibido, push, devices, logger: espiaLogger(), timeZone: ZONA, maxTokensPerAlert: 5, enabled: false,
+      prisma: prohibido, push, devices, logger: espiaLogger(), timeZone: ZONA, maxTokensPerAlert: 5,
+      acceptTimeoutSeconds: ACEPTACION, enabled: false,
     });
     const id = '3f2b8c1e-9a4d-4e6b-8f10-2c7d5a9b0e11';
     await expect(dispatcher.dispatchAlert(id)).resolves.toBeUndefined();
@@ -526,6 +671,22 @@ describe('despachador desactivado', () => {
     await asentar();
     expect(devices.findLiveDevices).not.toHaveBeenCalled();
     expect(push.calls).toHaveLength(0);
+  });
+
+  it('enabled=false: dispatchClosed tampoco consulta ni envía (criterio 7)', async () => {
+    const push = createRecordingNotifier();
+    const prohibido = new Proxy({}, { get() { throw new Error('no debe consultar'); } }) as never;
+    const devices = { findLiveDevices: vi.fn(), deleteTokensOf: vi.fn() };
+    const dispatcher = createAlertDispatcher({
+      prisma: prohibido, push, devices, logger: espiaLogger(), timeZone: ZONA, maxTokensPerAlert: 5,
+      acceptTimeoutSeconds: ACEPTACION, enabled: false,
+    });
+    const id = '3f2b8c1e-9a4d-4e6b-8f10-2c7d5a9b0e11';
+    await expect(dispatcher.dispatchClosed(id)).resolves.toBeUndefined();
+    dispatcher.notifyClosed(id);
+    await asentar();
+    expect(devices.findLiveDevices).not.toHaveBeenCalled();
+    expect(push.closedCalls).toHaveLength(0);
   });
 
   it('sin push inyectado y PUSH_PROVIDER=none la API crea alertas con normalidad y no consulta tokens', async () => {

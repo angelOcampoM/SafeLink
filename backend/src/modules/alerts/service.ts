@@ -46,6 +46,11 @@ export interface AlertChange {
    * `searching` no lo dispara. Ausente cuenta como falso.
    */
   published?: boolean;
+  /**
+   * Verdadero solo si ESTE cambio sacó la alerta de `searching` (LOGIC-05, DEC-10). Lo pone
+   * `accept`; es lo que dispara el aviso `alert_closed` a los guardias.
+   */
+  leftSearching?: boolean;
 }
 
 export interface AlertsServiceDeps {
