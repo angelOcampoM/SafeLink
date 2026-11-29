@@ -1,10 +1,11 @@
 // CAPA: DOMINIO — escena del mapa (G-04, G-06)
-// Qué puntos se dibujan y dónde: el usuario, el guardia, su rumbo y el radio de la geocerca.
-// Dart puro e inmutable: UI-01 decide cómo se ve y LOGIC-04 agregará la ruta.
+// Qué puntos se dibujan y dónde: el usuario, el guardia, su rumbo, el radio de la
+// geocerca y la ruta que los une. Dart puro e inmutable: UI-01 decide cómo se ve.
 // No hace: no dibuja, no calcula distancias ni rutas y no decide colores.
 
 import 'punto_geo.dart';
 import 'regla_geocerca.dart';
+import 'ruta_calculada.dart';
 
 enum TipoPuntoMapa { guardia, usuario }
 
@@ -36,6 +37,7 @@ class PuntoMapa {
 class EscenaMapa {
   EscenaMapa({
     List<PuntoMapa> puntos = const [],
+    this.ruta,
     this.radioGeocercaMetros,
     this.faltaUbicacionUsuario = false,
     this.faltaUbicacionGuardia = false,
@@ -45,6 +47,9 @@ class EscenaMapa {
         ]);
 
   final List<PuntoMapa> puntos;
+
+  /// La ruta entre el guardia y el usuario; `null` mientras falte un extremo.
+  final RutaCalculada? ruta;
 
   /// Radio de la geocerca, centrado en el punto del usuario.
   final int? radioGeocercaMetros;
@@ -62,6 +67,7 @@ class EscenaMapa {
     if (other.radioGeocercaMetros != radioGeocercaMetros ||
         other.faltaUbicacionUsuario != faltaUbicacionUsuario ||
         other.faltaUbicacionGuardia != faltaUbicacionGuardia ||
+        other.ruta != ruta ||
         other.puntos.length != puntos.length) {
       return false;
     }
@@ -73,5 +79,5 @@ class EscenaMapa {
 
   @override
   int get hashCode =>
-      Object.hash(radioGeocercaMetros, faltaUbicacionUsuario, faltaUbicacionGuardia, Object.hashAll(puntos));
+      Object.hash(radioGeocercaMetros, faltaUbicacionUsuario, faltaUbicacionGuardia, ruta, Object.hashAll(puntos));
 }
