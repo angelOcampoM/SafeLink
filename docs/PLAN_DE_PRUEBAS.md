@@ -1,9 +1,9 @@
 # SafeLink — Plan de pruebas
 
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
-cubre. **92 casos: 29 de Usuario, 36 de Guardia y 27 de Administrador.**
+cubre. **96 casos: 29 de Usuario, 40 de Guardia y 27 de Administrador.**
 
-Estado al 28/11/2026 · rama `feat/G-04-foto-pulido` · **529 pruebas pasan**,
+Estado al 28/11/2026 - rama `feat/LOGIC-03-mapa` - **552 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -49,7 +49,7 @@ Estado al 28/11/2026 · rama `feat/G-04-foto-pulido` · **529 pruebas pasan**,
 
 ---
 
-## Guardia de respuesta — 36 casos · 32 cubiertos · 4 📱
+## Guardia de respuesta - 40 casos, 35 cubiertos, 5 📱
 
 | Historia | Qué comprueba | Tipo | | Prueba |
 |---|---|---|---|---|
@@ -79,12 +79,16 @@ Estado al 28/11/2026 · rama `feat/G-04-foto-pulido` · **529 pruebas pasan**,
 | G-04 | La foto se amplía a pantalla completa y se cierra | Interfaz | ✅ | `g04_foto_evidencia_test` |
 | G-04 | Visor de foto: doble toque centrado, reinicio de zoom al cerrar y área táctil de Cerrar | Interfaz | ✅ | `g04_foto_evidencia_test` |
 | G-04 | Ubicación no disponible cuando la alerta no trae ubicación | Interfaz | ✅ | `g04_foto_evidencia_test` |
+| G-04 | Escena del mapa con el punto del usuario, el rumbo y la falta de ubicación | Unitaria | ✅ | `escena_mapa_test`, `detalle_alerta_view_model_test` |
 | G-05 | Botón de aceptar y cambio de estado | Interfaz | ✅ | `guardia_detalle_navegacion_test` |
 | G-05 | Reglas de aceptación | Unitaria | ✅ | `regla_alerta_test` |
 | G-05 | Aceptación simultánea desde dos dispositivos | Integración | ✅ | `detalle_alerta_view_model_test` |
 | G-06 | Elementos de la pantalla de navegación | Interfaz | ✅ | `guardia_detalle_navegacion_test` |
 | G-06 | Cálculo de la distancia restante | Unitaria | ✅ | `regla_geocerca_test` |
 | G-06 | Actualización de la ruta cuando el usuario se mueve | Integración | ✅ | `navegacion_view_model_test` |
+| G-06 | La escena se actualiza con la posición del usuario y del guardia | Unitaria | ✅ | `navegacion_view_model_test` |
+| G-06 | La actualización se detiene cuando la alerta se cierra | Unitaria | ✅ | `navegacion_view_model_test` |
+| G-06 | Mapa real en el teléfono | 📱 | Requiere teléfono y teselas |
 | G-06 | Apertura de la ruta en Google Maps | Integración | 📱 | Requiere `url_launcher` y app externa |
 | G-07 | Validación de la geocerca | Unitaria | ✅ | `regla_geocerca_test` |
 | G-07 | Estado del botón "Llegué" | Interfaz | ✅ | `guardia_detalle_navegacion_test` |
@@ -126,17 +130,19 @@ Estado al 28/11/2026 · rama `feat/G-04-foto-pulido` · **529 pruebas pasan**,
 
 ---
 
-## Los 4 casos que no se pueden automatizar
+## Los 5 casos que no se pueden automatizar
 
 Son los marcados 📱 en la tabla del guardia. Necesitan servicios externos que el
-proyecto todavía no tiene: notificaciones push reales (FCM), la app de Google Maps
-instalada y un teléfono iOS, que además no existe (no hay carpeta `ios/`).
+proyecto todavía no tiene: notificaciones push reales (FCM), teselas de un mapa
+real, la app de Google Maps instalada y un teléfono iOS, que además no existe
+(no hay carpeta `ios/`).
 
 | Historia | Caso | Qué hace falta |
 |---|---|---|
 | G-02 | Apertura del detalle desde la notificación | Un proyecto de Firebase |
 | G-02 | Recepción en Android con el teléfono en silencio | Un proyecto de Firebase |
 | G-02 | Recepción en iOS | No hay app de iOS |
+| G-06 | Mapa real en el teléfono | Un teléfono con red y teselas (OSM o un servidor propio) |
 | G-06 | Apertura de la ruta en Google Maps | Clave de Google Maps y `url_launcher` |
 
 **Acuerdo del equipo:** quedan marcados como *prueba manual en dispositivo*. Se
@@ -152,7 +158,7 @@ prueba automática podía ver, porque viven en la frontera con el sistema operat
 
 ## Backend, tarjeta BE-04 (despacho de alertas al guardia)
 
-Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 92 casos del front. Ninguna de estas pruebas toca FCM real (D43).
+Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 96 casos del front. Ninguna de estas pruebas toca FCM real (D43).
 
 | Historia | Qué comprueba | Tipo | Prueba |
 |---|---|---|---|

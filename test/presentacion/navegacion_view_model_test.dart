@@ -1,4 +1,7 @@
 // G-07 Registro de llegada — "Llegué" solo dentro de la geocerca.
+// G-06: escena del mapa y fin del seguimiento cuando la alerta termina.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safelink/datos/abridor_enlaces.dart';
 import 'package:safelink/datos/memoria_sesion_guardada.dart';
@@ -211,4 +214,183 @@ void main() {
       vm.dispose();
     });
   });
+
+  group('G-06 · escena del mapa y fin del seguimiento', () {
+    const usuario1 = PuntoGeo(18.8400, -99.1800);
+    const usuario2 = PuntoGeo(18.8415, -99.1790);
+    const guardia1 = PuntoGeo(18.8410, -99.1800);
+    const guardia2 = PuntoGeo(18.8430, -99.1780);
+
+    late bool sseCancelado;
+    late bool gpsCancelado;
+    late StreamController<Alerta> sse;
+    late _RepoConStream repo;
+    late _SeguimientoFalso gps;
+    late NavegacionViewModel vm;
+
+    setUp(() {
+      sseCancelado = false;
+      gpsCancelado = false;
+      sse = StreamController<Alerta>.broadcast(onCancel: () => sseCancelado = true);
+      repo = _RepoConStream(
+        alerta: alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1, rumbo: 90),
+        guardia: guardiaPrueba(ubicacion: guardia1),
+        control: sse,
+      );
+      gps = _SeguimientoFalso(alertas: repo, onCancel: () => gpsCancelado = true)
+        ..ultimaPosicion = guardia1;
+      vm = NavegacionViewModel(repo, 'alt-1', config: config, seguimiento: gps);
+    });
+
+    tearDown(() async {
+      vm.dispose();
+      gps.dispose();
+      await sse.close();
+    });
+
+    test('mientras no llega la alerta no hay escena', () async {
+      await vm.iniciar();
+
+      expect(vm.escena, isNull);
+    });
+
+    test('la escena se recalcula con cada posición del usuario (SSE) y del guardia (GPS)', () async {
+      await vm.iniciar();
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1, rumbo: 90));
+      await Future<void>.delayed(Duration.zero);
+
+      final inicial = vm.escena!;
+      expect(inicial.puntos.first.tipo, TipoPuntoMapa.usuario);
+      expect(inicial.puntos.first.posicion, usuario1);
+      expect(inicial.puntos.first.rumbo, 90);
+      expect(inicial.puntos.last.tipo, TipoPuntoMapa.guardia);
+      expect(inicial.puntos.last.posicion, guardia1);
+      expect(inicial.radioGeocercaMetros, 50);
+      expect(inicial.faltaUbicacionUsuario, isFalse);
+      expect(inicial.faltaUbicacionGuardia, isFalse);
+
+      gps.emitir(guardia2);
+      await Future<void>.delayed(Duration.zero);
+
+      final conGps = vm.escena!;
+      expect(conGps.puntos.last.posicion, guardia2);
+      expect(conGps.puntos.first.posicion, usuario1);
+      expect(conGps, isNot(inicial));
+
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario2, rumbo: 90));
+      await Future<void>.delayed(Duration.zero);
+
+      final conSse = vm.escena!;
+      expect(conSse.puntos.first.posicion, usuario2);
+      expect(conSse.puntos.last.posicion, guardia2);
+      expect(conSse, isNot(conGps));
+    });
+
+    for (final terminal in [
+      EstadoAlerta.cerrada,
+      EstadoAlerta.sinRespuesta,
+      EstadoAlerta.escalada,
+      EstadoAlerta.resueltaPorAdmin,
+    ]) {
+      test('con ${terminal.name} se detiene el SSE y el GPS y no se vuelve a suscribir', () async {
+        await vm.iniciar();
+        sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1, rumbo: 90));
+        await Future<void>.delayed(Duration.zero);
+
+        sse.add(alertaPrueba(estado: terminal, ubicacion: usuario1, rumbo: 90));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(vm.seguimientoDetenido, isTrue);
+        expect(sseCancelado, isTrue);
+        expect(gpsCancelado, isTrue);
+
+        final antes = vm.escena!;
+        gps.emitir(guardia2);
+        sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario2, rumbo: 90));
+        await Future<void>.delayed(Duration.zero);
+        expect(vm.escena, antes, reason: 'posiciones posteriores ya no cambian la escena');
+
+        await vm.iniciar();
+        await Future<void>.delayed(Duration.zero);
+        expect(sse.hasListener, isFalse, reason: 'una alerta terminal no se vuelve a escuchar');
+        expect(vm.seguimientoDetenido, isTrue);
+      });
+    }
+
+    test('con guardiaEnLugar el GPS se detiene y el SSE sigue hasta el cierre', () async {
+      await vm.iniciar();
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1, rumbo: 90));
+      await Future<void>.delayed(Duration.zero);
+
+      sse.add(alertaPrueba(estado: EstadoAlerta.guardiaEnLugar, ubicacion: usuario1, rumbo: 90));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.seguimientoDetenido, isFalse);
+      expect(gpsCancelado, isTrue);
+      expect(sseCancelado, isFalse);
+      expect(sse.hasListener, isTrue);
+
+      final antes = vm.escena!;
+      gps.emitir(guardia2);
+      await Future<void>.delayed(Duration.zero);
+      expect(vm.escena, antes);
+
+      sse.add(alertaPrueba(estado: EstadoAlerta.cerrada, ubicacion: usuario1, rumbo: 90));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.seguimientoDetenido, isTrue);
+      expect(sseCancelado, isTrue);
+    });
+
+    test('un error del SSE no da la alerta por terminada', () async {
+      await vm.iniciar();
+      sse.addError(const ErrorDominio('sse', 'Se perdió la conexión'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.estado, isA<ErrorVista>());
+      expect(vm.seguimientoDetenido, isFalse);
+      expect(gpsCancelado, isFalse);
+    });
+  });
+}
+
+class _RepoConStream extends AlertaGuardiaEspia {
+  _RepoConStream({required super.alerta, required super.guardia, required this.control});
+
+  final StreamController<Alerta> control;
+
+  @override
+  Stream<Alerta> escucharAlerta(String alertaId) => control.stream;
+}
+
+/// Doble del GPS: expone un stream propio y avisa cuando la navegación deja de escucharlo.
+class _SeguimientoFalso extends SeguimientoGuardia {
+  _SeguimientoFalso({required AlertaGuardiaEspia alertas, this.onCancel})
+      : super(
+          alertas: alertas,
+          ubicacion: UbicacionSimulada(inicial: puntoAlerta),
+          sesion: SesionViewModel(
+            AuthEspia(usuarioActual: usuarioPrueba(rol: RolUsuario.guardia)),
+            MemoriaSesionGuardada(),
+          ),
+        ) {
+    control = StreamController<PuntoGeo>.broadcast(onCancel: onCancel);
+  }
+
+  final void Function()? onCancel;
+  late final StreamController<PuntoGeo> control;
+
+  @override
+  Stream<PuntoGeo> get posiciones => control.stream;
+
+  void emitir(PuntoGeo p) {
+    ultimaPosicion = p;
+    control.add(p);
+  }
+
+  @override
+  void dispose() {
+    control.close();
+    super.dispose();
+  }
 }

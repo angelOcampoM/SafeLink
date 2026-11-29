@@ -2,6 +2,7 @@
 // G-04 Detalle de alerta · G-05 Aceptación
 // Carga la alerta y el perfil, calcula la distancia con el dominio y orquesta
 // la aceptación: primero pregunta a ReglaAlerta, luego al repositorio.
+// G-04: expone la escena del mapa (usuario, guardia, rumbo y radio) sin Flutter.
 // No importa material.dart y no navega (devuelve el resultado).
 
 import '../../datos/alerta_guardia_repository.dart';
@@ -12,10 +13,12 @@ import '../comun/view_model.dart';
 typedef DetalleAlerta = ({Alerta alerta, Guardia guardia});
 
 class DetalleAlertaViewModel extends ViewModel {
-  DetalleAlertaViewModel(this._alertas, this.alertaId, {DateTime Function()? reloj}) : _reloj = reloj ?? DateTime.now;
+  DetalleAlertaViewModel(this._alertas, this.alertaId, {required this.config, DateTime Function()? reloj})
+      : _reloj = reloj ?? DateTime.now;
 
   final AlertaGuardiaRepository _alertas;
   final String alertaId;
+  final Configuracion config;
   final DateTime Function() _reloj;
 
   EstadoVista<DetalleAlerta> estado = const Cargando();
@@ -34,6 +37,24 @@ class DetalleAlertaViewModel extends ViewModel {
     final aqui = d?.guardia.perfil.ultimaUbicacion;
     if (d == null || aqui == null || d.alerta.ubicacion == null) return null;
     return ReglaGeocerca.distanciaMetros(aqui, d.alerta.ubicacion!);
+  }
+
+  /// G-04: la escena del mapa. `null` mientras carga o si hubo error; el detalle no lleva ruta.
+  EscenaMapa? get escena {
+    final d = estado.datos;
+    if (d == null) return null;
+    final usuario = d.alerta.ubicacion;
+    final guardia = d.guardia.perfil.ultimaUbicacion;
+    return EscenaMapa(
+      puntos: [
+        if (usuario != null)
+          PuntoMapa(posicion: usuario, tipo: TipoPuntoMapa.usuario, rumbo: d.alerta.rumbo),
+        if (guardia != null) PuntoMapa(posicion: guardia, tipo: TipoPuntoMapa.guardia),
+      ],
+      radioGeocercaMetros: config.radioGeocercaMetros,
+      faltaUbicacionUsuario: usuario == null,
+      faltaUbicacionGuardia: guardia == null,
+    );
   }
 
   Future<void> cargar() async {
