@@ -184,7 +184,8 @@ const _deseable = 4.5;
 /// Pintores internos de Flutter que solo dibujan bordes, divisores o indicadores y no cambian el fondo.
 const _pintoresDeBorde = {'_ShapeBorderPainter', '_DividerPainter', '_IndicatorPainter'};
 
-typedef _Fondo =({Color color, bool indeterminado});
+/// Fondos posibles detrás de un elemento: uno solo, o uno por cada color de un degradado.
+typedef _Fondo =({List<Color> colores, bool indeterminado});
 
 class _Medida {
   const _Medida(this.pantalla, this.tipo, this.texto, this.razon, this.fg, this.bg);
@@ -208,16 +209,17 @@ double _contraste(Color a, Color b) {
 }
 
 /// Fondo real detrás de [el]: se sube por los ancestros reuniendo las capas de color hasta la primera
-/// opaca y se mezclan de abajo hacia arriba. Un `CustomPaint` con painter antes de esa capa deja el
-/// fondo sin determinar. Devuelve también la opacidad acumulada que se le aplica al texto.
+/// opaca y se mezclan de abajo hacia arriba. Un degradado aporta un fondo por cada uno de sus colores
+/// (luego se conserva el peor caso). Un `CustomPaint` con painter, o una decoración con imagen, antes de
+/// esa capa dejan el fondo sin determinar. Devuelve también la opacidad acumulada que se le aplica al texto.
 ({_Fondo fondo, double opacidad}) _fondoDe(Element el) {
-  final capas = <Color>[];
+  final capas = <List<Color>>[];
   var opacidad = 1.0;
   var indeterminado = false;
   var opaco = false;
   el.visitAncestorElements((a) {
     final w = a.widget;
-    Color? capa;
+    List<Color> capa = const [];
     if (w is Opacity) {
       opacidad *= w.opacity;
     } else if (w is FadeTransition) {
@@ -226,37 +228,54 @@ double _contraste(Color a, Color b) {
       opacidad *= w.opacity;
     } else if (w is Material) {
       final tema = Theme.of(a);
-      capa = w.color ??
+      final c = w.color ??
           switch (w.type) {
             MaterialType.canvas => tema.canvasColor,
             MaterialType.card => tema.cardColor,
             _ => null,
           };
+      if (c != null) capa = [c];
     } else if (w is DecoratedBox) {
       final d = w.decoration;
-      if (w.position == DecorationPosition.background && d is BoxDecoration) capa = d.color;
+      if (w.position == DecorationPosition.background) {
+        final ({Color? color, Gradient? degradado, bool imagen}) p = switch (d) {
+          BoxDecoration() => (color: d.color, degradado: d.gradient, imagen: d.image != null),
+          ShapeDecoration() => (color: d.color, degradado: d.gradient, imagen: d.image != null),
+          _ => (color: null, degradado: null, imagen: true),
+        };
+        if (p.imagen) indeterminado = true;
+        // El degradado se pinta encima del color de la misma decoración.
+        if (p.degradado != null) {
+          capa = p.degradado!.colors;
+        } else if (p.color != null) {
+          capa = [p.color!];
+        }
+      }
     } else if (w is ColoredBox) {
-      capa = w.color;
+      capa = [w.color];
     } else if (w is Scaffold) {
-      capa = w.backgroundColor ?? Theme.of(a).scaffoldBackgroundColor;
+      capa = [w.backgroundColor ?? Theme.of(a).scaffoldBackgroundColor];
     } else if (w is CustomPaint && w.painter != null && !_pintoresDeBorde.contains(w.painter.runtimeType.toString())) {
       indeterminado = true;
     }
-    if (capa != null && capa.a > 0) {
+    if (capa.isNotEmpty && capa.every((c) => c.a > 0)) {
       capas.add(capa);
-      if (capa.a >= 1) opaco = true;
+      if (capa.every((c) => c.a >= 1)) opaco = true;
     }
     return !opaco;
   });
-  var fondo = AppColors.background;
-  for (final c in capas.reversed) {
-    fondo = Color.alphaBlend(c, fondo);
+  var fondos = <Color>[AppColors.background];
+  for (final capa in capas.reversed) {
+    fondos = [for (final base in fondos) for (final c in capa) Color.alphaBlend(c, base)];
   }
-  return (fondo: (color: fondo, indeterminado: indeterminado), opacidad: opacidad);
+  return (fondo: (colores: fondos, indeterminado: indeterminado), opacidad: opacidad);
 }
 
 /// Textos e íconos exentos del piso, medidos solo para el informe.
 final _exentos = <String>[];
+
+/// Elementos sobre un degradado, con su peor caso, solo para el informe.
+final _degradados = <String>[];
 
 /// Único caso exento del piso: el texto y el ícono de un botón deshabilitado o cargando (un `SlButton`
 /// cargando también llega sin callback). Motivo: 'componente inactivo, exento de contraste'.
@@ -275,9 +294,9 @@ bool _enBotonInactivo(Element el) {
 
 /// Mide todo el texto y los íconos visibles de lo que hay montado. Los íconos de Flutter son un
 /// `RichText` de un solo glifo en una fuente de íconos, así que se recorren juntos.
-({List<_Medida> medidas, int sinFondo}) _medir(WidgetTester tester, String pantalla) {
+({List<_Medida> medidas, List<String> sinFondo}) _medir(WidgetTester tester, String pantalla) {
   final medidas = <_Medida>[];
-  var sinFondo = 0;
+  final sinFondo = <String>[];
   for (final el in find.byType(RichText).evaluate()) {
     final caja = el.renderObject;
     if (caja is! RenderBox || !caja.hasSize || caja.size.isEmpty) continue;
@@ -303,12 +322,23 @@ bool _enBotonInactivo(Element el) {
     }
     for (final (texto, estilo) in hojas) {
       final color = estilo?.color;
-      if (color == null) continue;
-      if (f.fondo.indeterminado) {
-        sinFondo++;
+      // Sin color de texto o sin fondo determinable no hay medida: es un fallo, no una exención.
+      if (color == null || f.fondo.indeterminado) {
+        sinFondo.add('$pantalla|${color == null ? 'sin color de texto' : 'fondo indeterminado'}|${texto.trim()}');
         continue;
       }
-      final fg = Color.alphaBlend(color.withValues(alpha: color.a * f.opacidad), f.fondo.color);
+      // Con un degradado se mide contra cada uno de sus colores y se queda el peor caso.
+      var fg = color, bg = f.fondo.colores.first;
+      var peor = double.infinity;
+      for (final fondo in f.fondo.colores) {
+        final candidato = Color.alphaBlend(color.withValues(alpha: color.a * f.opacidad), fondo);
+        final r = _contraste(candidato, fondo);
+        if (r < peor) {
+          peor = r;
+          fg = candidato;
+          bg = fondo;
+        }
+      }
       final familia = estilo?.fontFamily ?? '';
       final esIcono = familia.contains('Icons') || familia.contains('Symbols');
       final etiqueta = esIcono ? 'U+${texto.runes.first.toRadixString(16).toUpperCase()}' : texto.trim().replaceAll('\n', ' ');
@@ -317,17 +347,20 @@ bool _enBotonInactivo(Element el) {
           pantalla,
           esIcono ? 'icono' : 'texto',
           etiqueta.length > 40 ? '${etiqueta.substring(0, 40)}...' : etiqueta,
-          _contraste(fg, f.fondo.color),
+          peor,
           fg,
-          f.fondo.color,
+          bg,
         ),
       );
+      if (f.fondo.colores.length > 1) {
+        _degradados.add('${medidas.last.fila}|fondos=${f.fondo.colores.map(_hex).join(',')}');
+      }
     }
   }
   return (medidas: medidas, sinFondo: sinFondo);
 }
 
-Future<void> _abrirComo(WidgetTester tester, String? correo, String ruta) async {
+Future<void> _abrirComo(WidgetTester tester, String? correo, String ruta, {bool permisosVistos = false}) async {
   final db = MemoriaBaseDatos(latencia: Duration.zero);
   addTearDown(db.dispose);
   final deps = Dependencias(
@@ -337,6 +370,7 @@ Future<void> _abrirComo(WidgetTester tester, String? correo, String ruta) async 
     admin: MemoriaAdminRepository(db),
   );
   if (correo != null) await deps.sesion.iniciarSesion(correo, DatosSemilla.contrasena);
+  if (permisosVistos) deps.sesion.permisosVistos();
   await tester.pumpWidget(SafeLinkApp(dependencias: deps, simular: false));
   await _bombear(tester);
   GoRouter.of(tester.element(find.byType(Scaffold).first)).go(ruta);
@@ -365,6 +399,7 @@ void main() {
     'U login': (t) => _abrirComo(t, null, AppRoutes.login),
     'U registro': (t) => _abrirComo(t, null, AppRoutes.register),
     'U inicio': (t) => _abrirComo(t, u, AppRoutes.userHome),
+    'U inicio con permisos vistos (botón SOS)': (t) => _abrirComo(t, u, AppRoutes.userHome, permisosVistos: true),
     'U permisos': (t) => _abrirComo(t, u, AppRoutes.userPermissions),
     'U alerta': (t) => _abrirComo(t, u, AppRoutes.userAlert),
     'U configuración': (t) => _abrirComo(t, u, AppRoutes.userSettings),
@@ -402,8 +437,9 @@ void main() {
       tester.takeException();
       final r = _medir(tester, e.key);
       todas.addAll(r.medidas);
-      sinFondo += r.sinFondo;
+      sinFondo += r.sinFondo.length;
       expect(r.medidas, isNotEmpty, reason: 'no se midió ningún texto ni ícono');
+      expect(r.sinFondo, isEmpty, reason: 'sin fondo determinable o sin color (pantalla|causa|texto):\n${r.sinFondo.join('\n')}');
       final bajos = [for (final m in r.medidas) if (m.razon < _piso) m.fila];
       expect(bajos, isEmpty, reason: 'bajo $_piso:1 (pantalla|tipo|texto|razón|color|fondo):\n${bajos.join('\n')}');
     });
@@ -432,6 +468,7 @@ void main() {
       if (m.razon >= _piso && m.razon < _deseable) unicas.putIfAbsent('${m.texto}|${m.fg}|${m.bg}', () => m);
     }
     final lista = unicas.values.toList()..sort((x, y) => x.razon.compareTo(y.razon));
+    File('$ruta.degradados.txt').writeAsStringSync('${_degradados.join('\n')}\n');
     File('$ruta.exentos.txt').writeAsStringSync('${_exentos.join('\n')}\n');
     File('$ruta.todo.txt').writeAsStringSync('${todas.map((m) => m.fila).join('\n')}\n');
     File(ruta).writeAsStringSync(
