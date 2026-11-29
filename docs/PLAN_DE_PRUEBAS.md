@@ -3,7 +3,7 @@
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
 cubre. **133 casos: 29 de Usuario, 77 de Guardia y 27 de Administrador.**
 
-Estado al 29/11/2026 · rama `feat/UI-03-avisos` · **658 pruebas pasan**,
+Estado al 29/11/2026 · rama `fix/calidad-componentes-compartidos` · **698 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -232,6 +232,41 @@ Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G
 | U-08 / D47 | ETA del dueño redondeado y ajustado a la celda; guardia y admin ven el exacto; ubicaciones falsas solo revelan la celda | Unitaria e integración | `unit/be04-llegada-eta.test.ts`, `integration/guardia/guardia-llegada.test.ts` |
 | G-02 a G-07, U-03, U-09 | Flujo completo de una alerta con las rutas reales del guardia | Integración | `integration/flujo/flujo-completo.test.ts` |
 | Permisos | Matriz rol × ruta (incluye las rutas y canales de BE-04 y el token de dispositivo) y paridad de la política con el contrato | Integración y unitaria | `integration/seguridad/matriz-permisos.test.ts`, `unit/politicas-contrato.test.ts` |
+
+## Piso de contraste 3:1 en texto e íconos
+
+Decisión del dueño del 29/11/2026. El criterio es un **piso de 3:1** para todo texto e ícono, medido con los colores reales (primer plano contra el fondo real, con opacidad). Por debajo de 3:1 es un defecto. De 3:1 en adelante se acepta; los elementos entre 3:1 y 4.5:1 se listan abajo.
+
+**Exención única.** Los botones deshabilitados o cargando (texto e ícono) quedan fuera del piso: motivo "componente inactivo, exento de contraste". Su texto es `#64748B` sobre `#273449` (2.64:1) y no se cambia (`disabledForegroundColor` queda como está). La prueba lo excluye de forma explícita y solo para esos estados; cualquier otro texto o ícono debe dar 3:1 o más.
+
+**`textContrastGuideline` ya no es compuerta.** Lo reemplaza la prueba de piso. Las otras dos guías de la matriz (`androidTapTargetGuideline`, `labeledTapTargetGuideline`) siguen igual.
+
+La prueba es `test/interfaz/contraste_piso_3_1_test.dart`. Monta los estados de la matriz de calidad (14), los botones de `SlButton` en todas sus variantes y estados, y las pantallas de usuario (8), guardia y administrador. Mide 734 textos e íconos, ninguno sin fondo determinable. Con `CONTRASTE_INFORME=<ruta>` escribe el resumen, la lista de 3:1 a 4.5:1 y la lista de exentos.
+
+Cambios de color de esta rama: el fondo de `SlButton` `danger` pasa de `#F87171` a `AppColors.emergency` (`#EF4444`, blanco encima 3.76:1) y el texto de `SlButton` `success` pasa a `AppColors.background` (7.83:1, antes 2.28:1).
+
+Elementos aceptados entre 3:1 y 4.5:1 (76 elementos en 16 pares de color). Contraste medido, color del elemento sobre el fondo:
+
+| Contraste | Color / fondo | Elementos (pantalla) |
+|---|---|---|
+| 3.07 | `#64748B` / `#1E293B` | "Calculando ubicación…", "Ubicación no disponible", "Rumbo no disponible" y un ícono (detalle de alerta, tarjetas de datos y de usuario) |
+| 3.15 | `#3B82F6` / `#2D3858` | "Sin guardia" y su ícono (historial del administrador) |
+| 3.21 | `#EF4444` / `#482E3D` | "Buscando guardia", su ícono y las iniciales "MÁ" y "GQ" (alertas del guardia, historial del administrador) |
+| 3.22 | `#64748B` / `#1C2539` | ícono de `AlertaTerminadaView` |
+| 3.28 | `#3B82F6` / `#223657` | iniciales de avatar (EB, CH, RM, WO, MT, YF, MÁ, AF) y 3 íconos (inicio del usuario, guardias, escaladas, métricas, historial del guardia) |
+| 3.61 | `#3B82F6` / `#2B3038` | "849 m" (alertas del guardia) |
+| 3.68 | `#FFFFFF` / `#3B82F6` | texto e ícono de los botones `primary` (login, registro, guardar, aceptar alerta, ver detalle, volver, continuar, nuevo guardia) |
+| 3.75 | `#64748B` / `#0F172A` | "Mapa simulado", "Buscar por nombre", "Mínimo 8 caracteres y un número", ayuda del texto de resolución |
+| 3.76 | `#FFFFFF` / `#EF4444` | botones `emergency` y `danger`, y el texto e ícono de `VistaAlarmaBloqueo` |
+| 3.78 | `#3B82F6` / `#312B25` | "Abrir ajustes" (aviso del listado) |
+| 3.79 | `#3B82F6` / `#2B2B3C` | "350 m" (alertas del guardia) |
+| 3.98 | `#3B82F6` / `#1E293B` | distancias ("850 m", "1.5 km", "3.3 km", "11.4 km"), "Crear cuenta" y 7 íconos de tarjetas |
+| 4.02 | `#3B82F6` / `#162749` | "Abrir ajustes", "Ahorro de batería activo" y 3 íconos (avisos y espera de confirmación) |
+| 4.19 | `#94A3B8` / `#3A3D4E` | "Toque" y su ícono (alertas del guardia) |
+| 4.39 | `#94A3B8` / `#303B4E` | "Toque" y su ícono (historial), "Fuera de turno" |
+| 4.49 | `#22C55E` / `#2A463E` | "Atendida" y su ícono (historial del guardia) |
+
+Exentos en las pantallas montadas: "Llegué, faltan 11.3 km" deshabilitado (`NavegacionPage` en camino), "Resuelta", "Incidencia del servicio" y "Falsa alarma" deshabilitados (detalle de escalada, `detalle_escalada_page.dart:128-147`) y las seis variantes de `SlButton` deshabilitadas o cargando.
 
 ## Historial de decisiones
 
