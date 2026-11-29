@@ -32,6 +32,10 @@ dependencies:
   # G-02 (D56): push del guardia con Firebase Cloud Messaging.
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
+  # D58 (LOGIC-03): mapa real con teselas raster y caché HTTP integrada (≥ 8.2.0).
+  # UI-01 dibuja el mapa; aquí se declara para que el plan sea autónomo.
+  flutter_map: ^8.2.0
+  latlong2: ^0.9.1
 
 dev_dependencies:
   flutter_test:
