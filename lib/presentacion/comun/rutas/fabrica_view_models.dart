@@ -8,6 +8,7 @@ import '../../../datos/abridor_enlaces.dart';
 import '../../../datos/admin_repository.dart';
 import '../../../datos/alerta_guardia_repository.dart';
 import '../../../datos/alerta_usuario_repository.dart';
+import '../../../datos/proveedor_ruta.dart';
 import '../../../datos/sensores.dart';
 import '../../../dominio/configuracion.dart';
 import '../../../dominio/punto_geo.dart';
@@ -50,10 +51,12 @@ class FabricaViewModels {
     required this.centroPorDefecto,
     this.seguimientoGuardia,
     AbridorEnlaces? enlaces,
+    ProveedorRuta? rutas,
     this.cuentasDemo = const [],
     this.contrasenaDemo = '',
     DateTime Function()? reloj,
   })  : reloj = reloj ?? DateTime.now,
+        rutas = rutas ?? const RutaLineaRecta(),
         enlaces = enlaces ?? AbridorEnlacesSimulado();
 
   final SesionViewModel sesion;
@@ -80,6 +83,9 @@ class FabricaViewModels {
 
   /// CR-F04: abre la ruta en Google Maps (url_launcher en el teléfono).
   final AbridorEnlaces enlaces;
+
+  /// G-06: línea recta por defecto; OSRM solo si main.dart lo configura.
+  final ProveedorRuta rutas;
 
   /// Solo en demo: cuentas que el login ofrece rellenar.
   final List<(String, String)> cuentasDemo;
@@ -113,7 +119,7 @@ class FabricaViewModels {
   AlertaEntranteViewModel alertaEntrante(String id) => AlertaEntranteViewModel(alertasGuardia, id, reloj: reloj);
   DetalleAlertaViewModel detalleAlerta(String id) => DetalleAlertaViewModel(alertasGuardia, id, config: config, reloj: reloj);
   NavegacionViewModel navegacion(String id) =>
-      NavegacionViewModel(alertasGuardia, id, config: config, seguimiento: seguimientoGuardia, enlaces: enlaces);
+      NavegacionViewModel(alertasGuardia, id, config: config, seguimiento: seguimientoGuardia, enlaces: enlaces, rutas: rutas, reloj: reloj);
   HistorialGuardiaViewModel historialGuardia() => HistorialGuardiaViewModel(alertasGuardia, reloj: reloj);
 
   // ── Administrador ──

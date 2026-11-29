@@ -2,9 +2,11 @@
 // G-06: escena del mapa y fin del seguimiento cuando la alerta termina.
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safelink/datos/abridor_enlaces.dart';
 import 'package:safelink/datos/memoria_sesion_guardada.dart';
+import 'package:safelink/datos/proveedor_ruta.dart';
 import 'package:safelink/datos/sensores_simulados.dart';
 import 'package:safelink/dominio/dominio.dart';
 import 'package:safelink/presentacion/comun/estado_vista.dart';
@@ -350,6 +352,206 @@ void main() {
       expect(vm.estado, isA<ErrorVista>());
       expect(vm.seguimientoDetenido, isFalse);
       expect(gpsCancelado, isFalse);
+    });
+  });
+
+  group('G-06 · ruta (LOGIC-04)', () {
+    const usuario1 = PuntoGeo(18.8400, -99.1800);
+    const usuario2 = PuntoGeo(18.8415, -99.1790);
+    const usuarioCerca = PuntoGeo(18.8401, -99.1800); // ~11 m
+    const guardia1 = PuntoGeo(18.8410, -99.1800);
+
+    test('por defecto la ruta es una línea recta del guardia al usuario', () async {
+      final (vm, _) = await crear(cerca);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.ruta, isNotNull);
+      expect(vm.ruta!.fuente, FuenteRuta.lineaRecta);
+      expect(vm.ruta!.origen, cerca);
+      expect(vm.ruta!.destino, puntoAlerta);
+      expect(vm.escena!.ruta, vm.ruta);
+      vm.dispose();
+    });
+
+    test('la ruta termina en la posición nueva del usuario (SSE)', () async {
+      final sse = StreamController<Alerta>.broadcast();
+      final repo = _RepoConStream(
+        alerta: alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1),
+        guardia: guardiaPrueba(ubicacion: guardia1),
+        control: sse,
+      );
+      final vm = NavegacionViewModel(repo, 'alt-1', config: config);
+      await vm.iniciar();
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1));
+      await Future<void>.delayed(Duration.zero);
+      expect(vm.ruta!.destino, usuario1);
+
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario2));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.ruta!.destino, usuario2);
+      expect(vm.ruta!.origen, guardia1);
+      vm.dispose();
+      await sse.close();
+    });
+
+    test('un solo cálculo en vuelo y el resultado viejo no pisa el nuevo', () async {
+      final sse = StreamController<Alerta>.broadcast();
+      final repo = _RepoConStream(
+        alerta: alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1),
+        guardia: guardiaPrueba(ubicacion: guardia1),
+        control: sse,
+      );
+      final rutas = ProveedorRutaSimulado(usaRed: true, automatico: false);
+      final vm = NavegacionViewModel(repo, 'alt-1', config: config, rutas: rutas);
+      await vm.iniciar();
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(rutas.llamadas, 1);
+      expect(rutas.pendientes, 1);
+      expect(vm.ruta!.fuente, FuenteRuta.lineaRecta);
+
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario2));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(rutas.llamadas, 1, reason: 'no hay dos cálculos en vuelo');
+      expect(rutas.pendientes, 1, reason: 'la posición nueva espera');
+      expect(vm.ruta!.destino, usuario2, reason: 'mientras tanto se ve la línea recta actual');
+
+      rutas.responder(RutaCalculada(puntos: [guardia1, usuario1], fuente: FuenteRuta.calles));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(rutas.llamadas, 2, reason: 'al terminar se pide la última posición');
+      expect(vm.ruta!.fuente, FuenteRuta.lineaRecta, reason: 'el resultado viejo se descarta');
+      expect(vm.ruta!.destino, usuario2);
+
+      rutas.responder(RutaCalculada(puntos: [guardia1, usuario2], fuente: FuenteRuta.calles));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.ruta!.fuente, FuenteRuta.calles);
+      expect(vm.ruta!.destino, usuario2);
+      vm.dispose();
+      await sse.close();
+    });
+
+    test('con red, menos de 25 m no calcula antes de 15 s', () {
+      fakeAsync((async) {
+        var ahora = DateTime(2026, 11, 28, 10);
+        final sse = StreamController<Alerta>(sync: true);
+        final repo = _RepoConStream(
+          alerta: alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1),
+          guardia: guardiaPrueba(ubicacion: guardia1),
+          control: sse,
+        );
+        final rutas = ProveedorRutaSimulado(usaRed: true);
+        final vm = NavegacionViewModel(repo, 'alt-1', config: config, rutas: rutas, reloj: () => ahora);
+
+        vm.iniciar();
+        async.flushMicrotasks();
+        sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1));
+        async.flushMicrotasks();
+        expect(rutas.llamadas, 1);
+
+        sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuarioCerca));
+        async.flushMicrotasks();
+        expect(rutas.llamadas, 1, reason: 'el movimiento es menor a 25 m');
+
+        ahora = ahora.add(const Duration(seconds: 15));
+        async.elapse(const Duration(seconds: 15));
+        async.flushMicrotasks();
+        expect(rutas.llamadas, 2, reason: 'a los 15 s se refresca la ruta');
+
+        vm.dispose();
+        sse.close();
+      });
+    });
+
+    test('al terminar la alerta no se piden más cálculos ni cambia la ruta', () async {
+      final sse = StreamController<Alerta>.broadcast();
+      final repo = _RepoConStream(
+        alerta: alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1),
+        guardia: guardiaPrueba(ubicacion: guardia1),
+        control: sse,
+      );
+      final rutas = ProveedorRutaSimulado(usaRed: true, automatico: false);
+      final vm = NavegacionViewModel(repo, 'alt-1', config: config, rutas: rutas);
+      await vm.iniciar();
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1));
+      await Future<void>.delayed(Duration.zero);
+      final rutaAntes = vm.ruta!;
+      var notificaciones = 0;
+      vm.addListener(() => notificaciones++);
+
+      sse.add(alertaPrueba(estado: EstadoAlerta.cerrada, ubicacion: usuario1));
+      await Future<void>.delayed(Duration.zero);
+      final notificacionesAntes = notificaciones;
+
+      rutas.responder(RutaCalculada(puntos: [guardia1, usuario1], fuente: FuenteRuta.calles));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.ruta, rutaAntes);
+      expect(notificaciones, notificacionesAntes);
+      expect(rutas.llamadas, 1);
+
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario2));
+      await Future<void>.delayed(Duration.zero);
+      expect(rutas.llamadas, 1);
+      vm.dispose();
+      await sse.close();
+    });
+
+    test('un resultado tardío después de dispose no cambia la ruta', () async {
+      final sse = StreamController<Alerta>.broadcast();
+      final repo = _RepoConStream(
+        alerta: alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1),
+        guardia: guardiaPrueba(ubicacion: guardia1),
+        control: sse,
+      );
+      final rutas = ProveedorRutaSimulado(usaRed: true, automatico: false);
+      final vm = NavegacionViewModel(repo, 'alt-1', config: config, rutas: rutas);
+      await vm.iniciar();
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1));
+      await Future<void>.delayed(Duration.zero);
+      final rutaAntes = vm.ruta!;
+
+      vm.dispose();
+      rutas.responder(RutaCalculada(puntos: [guardia1, usuario1], fuente: FuenteRuta.calles));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.ruta, rutaAntes);
+      await sse.close();
+    });
+
+    test('la distancia y el ETA siguen en línea recta aunque la ruta sea por calles', () async {
+      final sse = StreamController<Alerta>.broadcast();
+      final repo = _RepoConStream(
+        alerta: alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1),
+        guardia: guardiaPrueba(ubicacion: guardia1),
+        control: sse,
+      );
+      final rutas = ProveedorRutaSimulado(usaRed: true);
+      final vm = NavegacionViewModel(repo, 'alt-1', config: config, rutas: rutas);
+      await vm.iniciar();
+      sse.add(alertaPrueba(estado: EstadoAlerta.enAtencion, ubicacion: usuario1));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.ruta!.fuente, FuenteRuta.calles);
+      expect(vm.distancia, ReglaGeocerca.distanciaMetros(guardia1, usuario1));
+      expect(
+        vm.segundosEstimados,
+        ReglaEta.segundos(
+          distanciaMetros: ReglaGeocerca.distanciaMetros(guardia1, usuario1),
+          metrosPorMinutoGuardia: config.metrosPorMinutoGuardia,
+        ),
+      );
+      vm.dispose();
+      await sse.close();
     });
   });
 }

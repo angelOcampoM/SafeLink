@@ -67,4 +67,26 @@ void main() {
     expect(a, b);
     expect(a.hashCode, b.hashCode);
   });
+
+  test('la escena lleva la ruta entre el guardia y el usuario', () {
+    final ruta = RutaCalculada.lineaRecta(guardia, usuario);
+    final escena = EscenaMapa(
+      puntos: [
+        PuntoMapa(posicion: usuario, tipo: TipoPuntoMapa.usuario),
+        PuntoMapa(posicion: guardia, tipo: TipoPuntoMapa.guardia),
+      ],
+      ruta: ruta,
+    );
+
+    expect(escena.ruta, ruta);
+  });
+
+  test('la ruta forma parte de la igualdad de la escena', () {
+    final puntos = [
+      PuntoMapa(posicion: usuario, tipo: TipoPuntoMapa.usuario),
+      PuntoMapa(posicion: guardia, tipo: TipoPuntoMapa.guardia),
+    ];
+
+    expect(EscenaMapa(puntos: puntos), isNot(EscenaMapa(puntos: puntos, ruta: RutaCalculada.lineaRecta(guardia, usuario))));
+  });
 }

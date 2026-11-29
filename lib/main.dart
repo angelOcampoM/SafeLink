@@ -39,6 +39,8 @@ import 'datos/nube_alerta_usuario_repository.dart';
 import 'datos/nube_auth_repository.dart';
 import 'datos/permisos_sistema.dart';
 import 'datos/permisos_sistema_real.dart';
+import 'datos/proveedor_ruta.dart';
+import 'datos/proveedor_ruta_osrm.dart';
 import 'datos/safelink_service.dart';
 import 'datos/sensores.dart';
 import 'datos/sensores_reales.dart';
@@ -77,6 +79,9 @@ const tasaFallo = 0.0;
 const modoMapa = String.fromEnvironment('MAPA');
 const urlTeselasMapa = String.fromEnvironment('MAPA_TESELAS_URL');
 const atribucionMapa = String.fromEnvironment('MAPA_ATRIBUCION');
+
+/// D59: vacía o sin https deja la línea recta; con una URL https se usa OSRM.
+const urlOsrm = String.fromEnvironment('RUTA_OSRM_URL');
 
 /// ¿Esto corre en un teléfono? Solo ahí existen cámara, GPS y permisos del sistema; en web,
 /// escritorio y pruebas se usan los simulados y la demo sigue funcionando igual.
@@ -121,6 +126,10 @@ Future<void> main() async {
       atribucion: atribucionMapa,
       plataformaConMapa: enTelefono || kIsWeb,
     ),
+    // D59: la ruta por calles es opcional y solo con un servidor https propio.
+    rutas: urlOsrm.startsWith('https://')
+        ? ProveedorRutaOsrm(base: Uri.parse(urlOsrm))
+        : const RutaLineaRecta(),
   );
   // U-02: si quedó una sesión abierta, se entra directo sin pasar por el login.
   await dependencias.sesion.restaurar();
@@ -136,6 +145,7 @@ class Dependencias {
     required this.admin,
     this.config = Configuracion.porDefecto,
     this.configMapa = ConfigMapa.simulada,
+    this.rutas = const RutaLineaRecta(),
     SesionGuardada? sesionGuardada,
     Camara? camara,
     Ubicacion? ubicacion,
@@ -207,6 +217,7 @@ class Dependencias {
       centroPorDefecto: DatosSemilla.centroEmilianoZapata,
       seguimientoGuardia: seguimientoGuardia,
       enlaces: this.enlaces,
+      rutas: rutas,
       cuentasDemo: DatosSemilla.cuentasDemo,
       contrasenaDemo: DatosSemilla.contrasena,
     );
@@ -219,6 +230,7 @@ class Dependencias {
     double tasaFallo = 0.0,
     Configuracion config = Configuracion.porDefecto,
     ConfigMapa configMapa = ConfigMapa.simulada,
+    ProveedorRuta rutas = const RutaLineaRecta(),
     SesionGuardada? sesionGuardada,
     String urlApi = '',
     AlmacenTokens? almacenTokens,
@@ -246,6 +258,7 @@ class Dependencias {
         admin: NubeAdminRepository(servicio),
         config: config,
         configMapa: configMapa,
+        rutas: rutas,
         sesionGuardada: sesionGuardada,
         servicioDisparoRapido: servicioDisparoRapido,
         vibrador: vibrador,
@@ -266,6 +279,7 @@ class Dependencias {
       admin: MemoriaAdminRepository(db),
       config: config,
       configMapa: configMapa,
+      rutas: rutas,
       sesionGuardada: sesionGuardada,
       servicioDisparoRapido: servicioDisparoRapido,
       vibrador: vibrador,
@@ -287,6 +301,9 @@ class Dependencias {
 
   /// D58: teselas reales o dibujo simulado. UI-01 lo publica en el árbol para los mapas.
   final ConfigMapa configMapa;
+
+  /// D59: cálculo de la ruta; por defecto la línea recta, sin red.
+  final ProveedorRuta rutas;
   final SesionGuardada sesionGuardada;
 
   /// U-06 · U-07: sensores. Hoy simulados; al enchufar los plugins reales
