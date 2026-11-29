@@ -1,9 +1,9 @@
 # SafeLink — Plan de pruebas
 
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
-cubre. **127 casos: 29 de Usuario, 71 de Guardia y 27 de Administrador.**
+cubre. **133 casos: 29 de Usuario, 77 de Guardia y 27 de Administrador.**
 
-Estado al 29/11/2026 · rama `fix/LOGIC-02-orden-avisos` · **647 pruebas pasan**,
+Estado al 29/11/2026 · rama `feat/UI-03-avisos` · **658 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -49,7 +49,7 @@ Estado al 29/11/2026 · rama `fix/LOGIC-02-orden-avisos` · **647 pruebas pasan*
 
 ---
 
-## Guardia de respuesta — 71 casos · 60 cubiertos · 11 📱
+## Guardia de respuesta — 77 casos · 65 cubiertos · 12 📱
 
 | Historia | Qué comprueba | Tipo | | Prueba |
 |---|---|---|---|---|
@@ -68,7 +68,7 @@ Estado al 29/11/2026 · rama `fix/LOGIC-02-orden-avisos` · **647 pruebas pasan*
 | G-02 | Lectura de `validForSeconds`, `expiresAt` y del mensaje `alert_closed` | Unitaria | ✅ | `aviso_alerta_test`, `despacho_aviso_test` |
 | G-02 | Arranque sin configuración de Firebase | Unitaria | ✅ | `avisos_push_fcm_test` |
 | G-02 | Notificación sin datos personales e id derivado de la alerta | Unitaria | ✅ | `detalles_notificacion_test` |
-| G-02 | Sin banner duplicado al abrir desde la notificación, en ambos sentidos | Unitaria | ✅ | `listado_alertas_view_model_test` |
+| G-02 | Sin banner duplicado al abrir desde la notificación, en ambos sentidos | Interfaz y unitaria | ✅ | `listado_alertas_view_model_test`, `g02_avisos_guardia_test` |
 | G-02 | Apertura en frío: login → detalle → atrás → listado | Interfaz | ✅ | `g02_apertura_desde_notificacion_test` |
 | G-02 | Alarma con el teléfono bloqueado: vista neutra y desbloqueo antes del detalle | Unitaria | ✅ | `coordinador_avisos_test`, `alarma_bloqueo_test` · 📱 P-16 |
 | G-02 | Pantalla completa sin toque | Unitaria | ✅ | `detalles_notificacion_test`, `coordinador_avisos_test` · 📱 P-19 |
@@ -88,6 +88,12 @@ Estado al 29/11/2026 · rama `fix/LOGIC-02-orden-avisos` · **647 pruebas pasan*
 | G-02 | Con notificaciones y pantalla completa denegadas, primero se abren las notificaciones | Unitaria | ✅ | `listado_alertas_view_model_test` |
 | G-02 | Con solo la pantalla completa denegada, se abre su ajuste | Unitaria | ✅ | `listado_alertas_view_model_test` |
 | G-02 | `faltaNotificaciones` distingue las notificaciones de la pantalla completa | Unitaria | ✅ | `listado_alertas_view_model_test` |
+| G-02 | Banner de permisos del guardia y botón Abrir ajustes | Interfaz | ✅ | `g02_avisos_guardia_test` |
+| G-02 | Banner con ambos permisos denegados muestra el texto de notificaciones | Interfaz | ✅ | `g02_avisos_guardia_test` |
+| G-02 | Alerta abierta desde la notificación que ya no está disponible | Interfaz | ✅ | `g02_avisos_guardia_test` |
+| G-02 | Pantalla completa negada en Android 14+ y concedida desde Ajustes | Interfaz | 📱 | P-04 |
+| G-02 | Banner de ahorro de batería y botón Abrir ajustes | Interfaz | ✅ | `g02_avisos_guardia_test` · 📱 P-09 |
+| G-02 | Vista de alarma sobre el bloqueo sin datos personales | Interfaz | ✅ | `g02_alarma_bloqueo_test` · 📱 P-16 y P-19 |
 | G-03 | Función de ordenamiento de alertas | Unitaria | ✅ | `regla_prioridad_test` |
 | G-03 | Información e indicadores de cada tarjeta | Interfaz | ✅ | `g03_filtros_listado_test`, `ds_componentes_test` |
 | G-03 | Estado vacío del listado | Interfaz | ✅ | `g03_recarga_guardia_test` |
@@ -161,13 +167,13 @@ Estado al 29/11/2026 · rama `fix/LOGIC-02-orden-avisos` · **647 pruebas pasan*
 
 ---
 
-## Los 11 casos que no se pueden automatizar
+## Los 12 casos que no se pueden automatizar
 
 Son los marcados 📱 en la tabla del guardia. Necesitan servicios externos que el
 proyecto todavía no tiene: notificaciones push reales (FCM), teselas de un mapa
 real, un servidor OSRM, la app de Google Maps instalada y un teléfono iOS, que
 además no existe (no hay carpeta `ios/`). Las partes de lógica de G-02 que sí se
-automatizaron quedan marcadas ✅, pero su confirmación final sigue en P-15 a P-21.
+automatizaron quedan marcadas ✅, pero su confirmación final sigue en P-15 a P-19 y P-21.
 
 | Historia | Caso | Qué hace falta |
 |---|---|---|
@@ -178,6 +184,7 @@ automatizaron quedan marcadas ✅, pero su confirmación final sigue en P-15 a P
 | G-02 | Fabricante con ahorro de batería agresivo (Xiaomi/Huawei) | P-09: un teléfono de esos fabricantes |
 | G-02 | Ningún frame de otra pantalla sobre el bloqueo | P-16: teléfono bloqueado |
 | G-02 | `flutter build apk --release` con AGP 9.1.1 | P-15: compilación y firma con las llaves del equipo |
+| G-02 | Pantalla completa negada en Android 14+ y concedida desde Ajustes | P-04: teléfono con Android 14+ |
 | G-06 | Mapa real en el teléfono | Un teléfono con red y teselas (OSM o un servidor propio) |
 | G-06 | Apertura de la ruta en Google Maps | Clave de Google Maps y `url_launcher` |
 | G-06 | Ruta por calles en el teléfono | Un servidor OSRM con `RUTA_OSRM_URL` |
@@ -196,7 +203,7 @@ prueba automática podía ver, porque viven en la frontera con el sistema operat
 
 ## Backend, tarjeta BE-04 (despacho de alertas al guardia)
 
-Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 127 casos del front. Ninguna de estas pruebas toca FCM real (D43).
+Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 133 casos del front. Ninguna de estas pruebas toca FCM real (D43).
 
 | Historia | Qué comprueba | Tipo | Prueba |
 |---|---|---|---|

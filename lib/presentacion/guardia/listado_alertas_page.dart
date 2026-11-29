@@ -12,6 +12,7 @@ import '../comun/rutas/app_routes.dart';
 import '../comun/tema/theme.dart';
 import '../comun/widgets/widgets.dart';
 import 'listado_alertas_view_model.dart';
+import 'recarga_al_volver.dart';
 import 'widgets/widgets_guardia.dart';
 
 class ListadoAlertasPage extends StatefulWidget {
@@ -22,25 +23,32 @@ class ListadoAlertasPage extends StatefulWidget {
   State<ListadoAlertasPage> createState() => _ListadoAlertasPageState();
 }
 
-class _ListadoAlertasPageState extends State<ListadoAlertasPage> {
+class _ListadoAlertasPageState extends State<ListadoAlertasPage> with RecargaAlVolver {
   late final ListadoAlertasViewModel vm = widget.viewModel;
+  late final AppLifecycleListener _ciclo;
 
   static const _margenFila = EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm);
 
   @override
   void initState() {
     super.initState();
+    _ciclo = AppLifecycleListener(onResume: vm.revisarAvisos);
     vm.iniciar();
   }
 
   @override
+  void alVolverAVerse() => vm.revisarAvisos();
+
+  @override
   void dispose() {
+    _ciclo.dispose();
     vm.dispose();
     super.dispose();
   }
 
-  void _verEntrante(String id) {
-    vm.descartarEntrante();
+  Future<void> _verEntrante(String id) async {
+    await vm.abrirEntrante();
+    if (!mounted) return;
     context.push(AppRoutes.guardIncoming(id));
   }
 
@@ -74,6 +82,36 @@ class _ListadoAlertasPageState extends State<ListadoAlertasPage> {
             return Column(
               children: [
                 Padding(padding: _margenFila, child: BarraTurno(guardia: guardia)),
+                if (vm.mostrarAvisoPermisos)
+                  Padding(
+                    padding: _margenFila,
+                    child: SlBanner(
+                      type: SlBannerType.warning,
+                      title: vm.faltaNotificaciones
+                          ? 'Notificaciones desactivadas'
+                          : 'Activa las alertas a pantalla completa',
+                      message: vm.faltaNotificaciones
+                          ? 'Sin este permiso no te llegarán alertas con la app cerrada.'
+                          : 'Android pide activarlo a mano: en Ajustes, entra a «Notificaciones de pantalla completa» y activa SafeLink. Así la alerta se ve aunque el teléfono esté bloqueado.',
+                      action: TextButton(
+                        onPressed: vm.abrirAjustesAvisos,
+                        child: const Text('Abrir ajustes'),
+                      ),
+                    ),
+                  ),
+                if (vm.mostrarAvisoBateria)
+                  Padding(
+                    padding: _margenFila,
+                    child: SlBanner(
+                      type: SlBannerType.info,
+                      title: 'Ahorro de batería activo',
+                      message: 'El sistema puede retrasar las alertas. En Ajustes, quita a SafeLink de la optimización de batería.',
+                      action: TextButton(
+                        onPressed: vm.abrirAjustesBateria,
+                        child: const Text('Abrir ajustes'),
+                      ),
+                    ),
+                  ),
                 if (entrante != null)
                   Padding(
                     padding: _margenFila,

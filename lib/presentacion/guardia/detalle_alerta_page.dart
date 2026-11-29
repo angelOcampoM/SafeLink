@@ -53,52 +53,67 @@ class _DetalleAlertaPageState extends State<DetalleAlertaPage> {
       appBar: AppBar(title: const Text('Detalle de alerta')),
       body: ListenableBuilder(
         listenable: vm,
-        builder: (context, _) => SlStateView<DetalleAlerta>(
-          estado: vm.estado,
-          onRetry: vm.cargar,
-          builder: (context, d) {
-            final a = d.alerta;
-            return Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: AppSpacing.screen,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: Text(a.nombreUsuario ?? 'Usuario', style: context.text.headlineSmall)),
-                          TriggerChip(a.metodo),
-                        ],
-                      ),
-                      AppSpacing.gapMd,
-                      FotoEvidencia(url: a.fotoUrl, heroTag: 'foto-${a.id}'),
-                      AppSpacing.gapMd,
-                      MapaDetalleAlerta(escena: vm.escena, distancia: vm.distancia),
-                      AppSpacing.gapMd,
-                      TarjetaDatosAlerta(alerta: a, ahora: vm.ahora, distancia: vm.distancia),
-                      if (a.estado != EstadoAlerta.buscando) ...[
+        builder: (context, _) {
+          if (vm.noDisponible) {
+            return EmptyState(
+              icon: Icons.event_busy_rounded,
+              color: AppColors.textMuted,
+              title: 'Esta alerta ya no está disponible',
+              message: 'Otro guardia la tomó o ya se cerró.',
+              action: SlButton(
+                label: 'Volver a alertas',
+                expand: false,
+                onPressed: () => context.go(AppRoutes.guardAlerts),
+              ),
+            );
+          }
+          return SlStateView<DetalleAlerta>(
+            estado: vm.estado,
+            onRetry: vm.cargar,
+            builder: (context, d) {
+              final a = d.alerta;
+              return Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: AppSpacing.screen,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text(a.nombreUsuario ?? 'Usuario', style: context.text.headlineSmall)),
+                            TriggerChip(a.metodo),
+                          ],
+                        ),
                         AppSpacing.gapMd,
-                        SlBanner(type: SlBannerType.warning, message: 'Esta alerta ya está ${a.estado.etiqueta.toLowerCase()}.'),
+                        FotoEvidencia(url: a.fotoUrl, heroTag: 'foto-${a.id}'),
+                        AppSpacing.gapMd,
+                        MapaDetalleAlerta(escena: vm.escena, distancia: vm.distancia),
+                        AppSpacing.gapMd,
+                        TarjetaDatosAlerta(alerta: a, ahora: vm.ahora, distancia: vm.distancia),
+                        if (a.estado != EstadoAlerta.buscando) ...[
+                          AppSpacing.gapMd,
+                          SlBanner(type: SlBannerType.warning, message: 'Esta alerta ya está ${a.estado.etiqueta.toLowerCase()}.'),
+                        ],
                       ],
-                    ],
-                  ),
-                ),
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: AppSpacing.screen,
-                    child: SlButton(
-                      label: 'Aceptar alerta',
-                      icon: Icons.check_rounded,
-                      loading: vm.aceptando,
-                      onPressed: vm.puedeAceptar ? _alAceptar : null,
                     ),
                   ),
-                ),
-              ],
-            );
-          },
-        ),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: AppSpacing.screen,
+                      child: SlButton(
+                        label: 'Aceptar alerta',
+                        icon: Icons.check_rounded,
+                        loading: vm.aceptando,
+                        onPressed: vm.puedeAceptar ? _alAceptar : null,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
       ),
     );
   }
