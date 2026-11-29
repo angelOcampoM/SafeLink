@@ -2,6 +2,7 @@
 // G-06 Ruta hacia el usuario · G-07 Registro de llegada · Esperando confirmación
 // Escucha la alerta asignada, guarda la ubicación del guardia y pregunta a
 // ReglaGeocerca si "Llegué" está permitido. No importa material.dart.
+// G-06: expone la escena del mapa y detiene el seguimiento cuando la alerta termina.
 // Con la API real la posición sale del GPS ([SeguimientoGuardia], CR-F03); en la
 // demo sale del perfil y la mueve "Simular acercamiento".
 // "Abrir en Google Maps" (CR-F04) pasa por [AbridorEnlaces]; aquí solo se arma la dirección.
@@ -42,11 +43,32 @@ class NavegacionViewModel extends ViewModel {
   bool llegando = false;
   String? mensaje;
 
+  /// G-06: `true` cuando la alerta llegó a un estado terminal y ya no se escucha nada.
+  bool _seguimientoDetenido = false;
+  bool get seguimientoDetenido => _seguimientoDetenido;
+
   StreamSubscription<Alerta>? _sub;
 
   Alerta? get alerta => estado.datos;
   bool get modoDemo => config.modoDemo;
   int get radio => config.radioGeocercaMetros;
+
+  /// G-06: la escena del mapa. `null` mientras la alerta no ha llegado.
+  EscenaMapa? get escena {
+    final a = alerta;
+    if (a == null) return null;
+    final usuario = a.ubicacion;
+    final yo = miUbicacion;
+    return EscenaMapa(
+      puntos: [
+        if (usuario != null) PuntoMapa(posicion: usuario, tipo: TipoPuntoMapa.usuario, rumbo: a.rumbo),
+        if (yo != null) PuntoMapa(posicion: yo, tipo: TipoPuntoMapa.guardia),
+      ],
+      radioGeocercaMetros: radio,
+      faltaUbicacionUsuario: usuario == null,
+      faltaUbicacionGuardia: yo == null,
+    );
+  }
 
   double? get distancia {
     final a = alerta?.ubicacion;
@@ -79,6 +101,7 @@ class NavegacionViewModel extends ViewModel {
   bool get puedeMarcarLlegada => alerta?.estado == EstadoAlerta.enAtencion && dentroDeGeocerca && !llegando;
 
   Future<void> iniciar() async {
+    if (_seguimientoDetenido) return; // G-06: la alerta ya terminó; no se vuelve a escuchar
     estado = const Cargando();
     notifyListeners();
     try {
@@ -104,13 +127,34 @@ class NavegacionViewModel extends ViewModel {
     _sub = _alertas.escucharAlerta(alertaId).listen(
       (a) {
         estado = Listo(a);
-        notifyListeners();
+        if (!a.estado.activa) {
+          // G-06 criterio 5: la alerta terminó; se deja de seguir al usuario y al guardia.
+          _detenerSeguimiento(tambienAlerta: true);
+        } else if (a.estado == EstadoAlerta.guardiaEnLugar) {
+          // El guardia ya llegó: el GPS deja de importar, pero el SSE sigue para ver el cierre.
+          _detenerSeguimiento(tambienAlerta: false);
+        } else {
+          notifyListeners();
+        }
       },
       onError: (Object e) {
+        // Un error del SSE no da la alerta por terminada: se puede reintentar.
         estado = ErrorVista(ViewModel.mensajeDe(e));
         notifyListeners();
       },
     );
+  }
+
+  /// G-06 criterio 5: deja de escuchar. `SeguimientoGuardia` no se toca: vive con la sesión (D54).
+  void _detenerSeguimiento({required bool tambienAlerta}) {
+    _subPosicion?.cancel();
+    _subPosicion = null;
+    if (tambienAlerta) {
+      _sub?.cancel();
+      _sub = null;
+      _seguimientoDetenido = true;
+    }
+    notifyListeners();
   }
 
   /// Solo en demo: avanza el 60 % de la distancia restante.

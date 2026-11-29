@@ -111,7 +111,7 @@ class FabricaViewModels {
   InicioGuardiaViewModel inicioGuardia() => InicioGuardiaViewModel(alertasGuardia, sesion, reloj: reloj);
   ListadoAlertasViewModel listadoAlertas() => ListadoAlertasViewModel(alertasGuardia, sesion, reloj: reloj);
   AlertaEntranteViewModel alertaEntrante(String id) => AlertaEntranteViewModel(alertasGuardia, id, reloj: reloj);
-  DetalleAlertaViewModel detalleAlerta(String id) => DetalleAlertaViewModel(alertasGuardia, id, reloj: reloj);
+  DetalleAlertaViewModel detalleAlerta(String id) => DetalleAlertaViewModel(alertasGuardia, id, config: config, reloj: reloj);
   NavegacionViewModel navegacion(String id) =>
       NavegacionViewModel(alertasGuardia, id, config: config, seguimiento: seguimientoGuardia, enlaces: enlaces);
   HistorialGuardiaViewModel historialGuardia() => HistorialGuardiaViewModel(alertasGuardia, reloj: reloj);

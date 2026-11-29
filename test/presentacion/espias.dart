@@ -26,7 +26,7 @@ Usuario usuarioPrueba({
       dobleClicVolumenActivo: dobleClicVolumenActivo,
     );
 
-Alerta alertaPrueba({EstadoAlerta estado = EstadoAlerta.buscando, PuntoGeo? ubicacion = puntoAlerta}) => Alerta(
+Alerta alertaPrueba({EstadoAlerta estado = EstadoAlerta.buscando, PuntoGeo? ubicacion = puntoAlerta, int? rumbo}) => Alerta(
       id: 'alt-1',
       usuarioId: 'u-1',
       nombreUsuario: 'Fernanda Morales Gil',
@@ -34,6 +34,7 @@ Alerta alertaPrueba({EstadoAlerta estado = EstadoAlerta.buscando, PuntoGeo? ubic
       metodo: MetodoDisparo.toque,
       disparadaEn: ahoraPrueba,
       ubicacion: ubicacion,
+      rumbo: rumbo,
     );
 
 Guardia guardiaPrueba({PuntoGeo? ubicacion, int radio = 4000}) => Guardia(
