@@ -87,12 +87,12 @@ class _ListadoAlertasPageState extends State<ListadoAlertasPage> with RecargaAlV
                     padding: _margenFila,
                     child: SlBanner(
                       type: SlBannerType.warning,
-                      title: vm.faltaPantallaCompleta
-                          ? 'Activa las alertas a pantalla completa'
-                          : 'Notificaciones desactivadas',
-                      message: vm.faltaPantallaCompleta
-                          ? 'Android pide activarlo a mano: en Ajustes, entra a «Notificaciones de pantalla completa» y activa SafeLink. Así la alerta se ve aunque el teléfono esté bloqueado.'
-                          : 'Sin este permiso no te llegarán alertas con la app cerrada.',
+                      title: vm.faltaNotificaciones
+                          ? 'Notificaciones desactivadas'
+                          : 'Activa las alertas a pantalla completa',
+                      message: vm.faltaNotificaciones
+                          ? 'Sin este permiso no te llegarán alertas con la app cerrada.'
+                          : 'Android pide activarlo a mano: en Ajustes, entra a «Notificaciones de pantalla completa» y activa SafeLink. Así la alerta se ve aunque el teléfono esté bloqueado.',
                       action: TextButton(
                         onPressed: vm.abrirAjustesAvisos,
                         child: const Text('Abrir ajustes'),

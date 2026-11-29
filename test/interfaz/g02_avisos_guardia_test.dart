@@ -129,6 +129,36 @@ void main() {
     expect(notificaciones.ajustesNotificaciones, 0);
   });
 
+  testWidgets('ambos denegados muestra el texto de notificaciones', (tester) async {
+    final env = await prepararGuardia();
+    final notificaciones = NotificacionesAlertaSimuladas(
+      estadoActual: const EstadoAvisos(
+        notificaciones: PermisoAviso.denegado,
+        pantallaCompleta: PermisoAviso.denegado,
+        bateria: PermisoAviso.concedido,
+      ),
+    );
+    final vm = ListadoAlertasViewModel(
+      env.repoGuardia,
+      env.sesion,
+      notificaciones: notificaciones,
+      push: AvisosPushSimulados(),
+    );
+
+    await tester.pumpWidget(montarListado(vm));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notificaciones desactivadas'), findsOneWidget);
+    expect(find.text('Sin este permiso no te llegarán alertas con la app cerrada.'), findsOneWidget);
+    expect(find.text('Activa las alertas a pantalla completa'), findsNothing);
+
+    await tester.tap(find.text('Abrir ajustes'));
+    await tester.pump();
+
+    expect(notificaciones.ajustesNotificaciones, 1);
+    expect(notificaciones.ajustesPantallaCompleta, 0);
+  });
+
   testWidgets('criterio 3: todo concedido o noAplica no muestra banners', (tester) async {
     final env = await prepararGuardia();
     final notificaciones = NotificacionesAlertaSimuladas(
