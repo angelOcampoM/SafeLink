@@ -1,9 +1,9 @@
 # SafeLink — Plan de pruebas
 
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
-cubre. **133 casos: 29 de Usuario, 77 de Guardia y 27 de Administrador.**
+cubre. **136 casos: 29 de Usuario, 80 de Guardia y 27 de Administrador.**
 
-Estado al 29/11/2026 · rama `fix/calidad-componentes-compartidos` · **699 pruebas pasan**,
+Estado al 29/11/2026 · rama `fix/calidad-ui-G02-G04-G06` · **956 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -49,7 +49,7 @@ Estado al 29/11/2026 · rama `fix/calidad-componentes-compartidos` · **699 prue
 
 ---
 
-## Guardia de respuesta — 77 casos · 65 cubiertos · 12 📱
+## Guardia de respuesta — 80 casos · 68 cubiertos · 12 📱
 
 | Historia | Qué comprueba | Tipo | | Prueba |
 |---|---|---|---|---|
@@ -130,6 +130,9 @@ Estado al 29/11/2026 · rama `fix/calidad-componentes-compartidos` · **699 prue
 | G-07 | Validación de la geocerca | Unitaria | ✅ | `regla_geocerca_test` |
 | G-07 | Estado del botón "Llegué" | Interfaz | ✅ | `guardia_detalle_navegacion_test` |
 | G-07 | Registro de la llegada | Integración | ✅ | `guardia_detalle_navegacion_test`, `navegacion_view_model_test` |
+| G-02 | Vista de bloqueo sin desbordes, con objetivos táctiles y piso de contraste de 3:1 en 6 tamaños y 3 escalas de texto | Interfaz | ✅ | `calidad_g02_g04_g06_test` (18 de 18) |
+| G-04 / G-06 | Tarjeta de distancia, estado de espera, pantalla de ruta y botón "Llegué" sin desbordes y con piso de 3:1 en 6 tamaños y 3 escalas | Interfaz | ✅ | `calidad_g02_g04_g06_test` (90 de 90) |
+| G-02 / G-04 / G-06 | Vistas de final, detalle, ruta y banners del listado en 6 tamaños y 3 escalas | Interfaz | ✅ | `calidad_g02_g04_g06_test` (144 de 144) |
 
 ---
 
@@ -267,6 +270,18 @@ Elementos aceptados entre 3:1 y 4.5:1 (79 elementos en 16 pares de color). Contr
 | 4.49 | `#22C55E` / `#2A463E` | "Atendida" y su ícono (historial del guardia) |
 
 Exentos en las pantallas montadas: "Llegué, faltan 11.3 km" deshabilitado (`NavegacionPage` en camino), "Resuelta", "Incidencia del servicio" y "Falsa alarma" deshabilitados (detalle de escalada, `detalle_escalada_page.dart:128-147`) y las seis variantes de `SlButton` deshabilitadas o cargando.
+
+## Deuda conocida de calidad
+
+Lo que queda abierto después de G-02, G-04 y G-06. Ningún punto bloquea la entrega.
+
+1. **`MetricTile` se desborda en el panel del administrador.** Archivo: `lib/presentacion/admin/panel_page.dart` l.199-210 (la cuadrícula) y `MetricTile` en `lib/presentacion/comun/widgets/layout_widgets.dart` l.258 en adelante, a 360x800 con escala 1.0. No se corrigió: ya estaba igual en develop `1347c69` y queda fuera de G-02, G-04 y G-06. Haría falta ajustar `childAspectRatio` o dejar que la tarjeta crezca con el texto, en una tarea aparte del panel.
+2. **M10: mapas de alto fijo en horizontal.** Archivos: `lib/presentacion/guardia/widgets/navegacion_guardia.dart` l.16 (300 px) y `lib/presentacion/guardia/widgets/detalle_guardia.dart` l.15 (200 px). En horizontal 568x320 el mapa llena el viewport. No hay arreglo posible con los tokens y componentes que existen. Haría falta un alto de mapa que dependa del viewport (token nuevo o componente nuevo), decisión de diseño.
+3. **`BarraTurno` copia medidas internas de `SlChip`.** Archivo: `lib/presentacion/guardia/widgets/turno_guardia.dart` l.27-31: el ancho del chip suma `2` (borde) y `14` (ícono) tomados de `SlChip`. Si `SlChip` cambia, la barra se descuadra sin que ningún error lo avise. No se corrigió porque `SlChip` no expone su ancho y tocarlo amplía el alcance. Haría falta que `SlChip` publique esas medidas o un cálculo de ancho propio, y usarlo en `BarraTurno`.
+4. **`SlButton` `danger` y `emergency` ya no se distinguen.** Archivo: `lib/presentacion/comun/widgets/sl_button.dart` l.100-101: las dos variantes usan `AppColors.emergency` de fondo (decisión del 29/11/2026 para llegar al piso de 3:1 con texto blanco, 3.76:1). No se separaron porque no hay otro rojo con 3:1 sobre blanco dentro de los tokens. Haría falta un token nuevo de rojo con contraste suficiente, o dejar de usar el rojo para una de las dos variantes.
+5. **Sin tokens de alto para el mapa y la foto en `AppSizes`.** Archivos: `lib/presentacion/comun/tema/app_spacing.dart` l.44 (`AppSizes`), y las constantes locales `_altoMapaRuta` (`navegacion_guardia.dart` l.16) y `_altoMedio` (`detalle_guardia.dart` l.15). No se crearon porque la tarea no admite tokens nuevos. Haría falta agregar los tokens a `AppSizes` y reemplazar las dos constantes.
+6. **Contraste entre 3:1 y 4.5:1.** Se acepta como pasa. Los 79 elementos, con su contraste medido, están en la sección "Piso de contraste 3:1 en texto e íconos". Subirlos a 4.5:1 exigiría cambiar colores de la paleta, que no se tocó.
+7. **La medición usa la fuente de prueba, no Inter.** Las pruebas de desborde y de contraste corren con la fuente del sistema de prueba (`AppTypography.useSystemFontForTests`), así que un desborde en un teléfono real puede diferir unos píxeles. Haría falta cargar Inter en las pruebas o confirmar en un dispositivo físico.
 
 ## Historial de decisiones
 
