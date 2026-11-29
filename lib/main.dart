@@ -60,6 +60,7 @@ import 'presentacion/comun/rutas/app_routes.dart';
 import 'presentacion/comun/rutas/apertura_pendiente.dart';
 import 'presentacion/comun/rutas/fabrica_view_models.dart';
 import 'presentacion/comun/tema/theme.dart';
+import 'presentacion/comun/widgets/ambiente_mapa.dart';
 import 'presentacion/guardia/alarma_bloqueo.dart';
 import 'presentacion/guardia/coordinador_avisos.dart';
 import 'presentacion/guardia/registro_dispositivo.dart';
@@ -516,20 +517,23 @@ class _SafeLinkAppState extends State<SafeLinkApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'SafeLink',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
-      darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.dark,
-      locale: const Locale('es', 'MX'),
-      supportedLocales: const [Locale('es', 'MX'), Locale('es')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (context, child) => AlarmaBloqueoScope(
-        alarma: widget.dependencias.alarma,
-        child: child ?? const SizedBox.shrink(),
+    return AmbienteMapa(
+      config: widget.dependencias.configMapa,
+      child: MaterialApp.router(
+        title: 'SafeLink',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.dark(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.dark,
+        locale: const Locale('es', 'MX'),
+        supportedLocales: const [Locale('es', 'MX'), Locale('es')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => AlarmaBloqueoScope(
+          alarma: widget.dependencias.alarma,
+          child: child ?? const SizedBox.shrink(),
+        ),
+        routerConfig: _router,
       ),
-      routerConfig: _router,
     );
   }
 }

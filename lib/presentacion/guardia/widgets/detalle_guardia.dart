@@ -2,8 +2,6 @@
 // G-04 Detalle de alerta: foto de evidencia, mapa y tarjeta de datos.
 // Solo pintan la alerta que reciben.
 // No hacen: no aceptan la alerta, no validan disponibilidad ni cargan datos.
-//
-// TODO(G-06): sustituir MapPlaceholder por GoogleMap con la misma altura.
 
 import 'package:flutter/material.dart';
 
@@ -138,21 +136,17 @@ class _FotoAmpliable extends StatelessWidget {
   }
 }
 
-/// Mapa simulado con el guardia y el usuario. Si la alerta no trae rumbo no se
-/// dibuja el cono: no hay hacia dónde apuntarlo (G-04).
+/// Mapa del detalle con el usuario, el guardia y el rumbo si existe (G-04).
 class MapaDetalleAlerta extends StatelessWidget {
-  const MapaDetalleAlerta({super.key, this.rumbo});
-  final int? rumbo;
+  const MapaDetalleAlerta({super.key, required this.escena, this.distancia});
+  final EscenaMapa? escena;
+  final double? distancia;
 
   @override
   Widget build(BuildContext context) {
-    return MapPlaceholder(
-      height: _altoMedio,
-      markers: [
-        const MapMarker(offset: Offset(-0.5, 0.5), color: AppColors.info, icon: Icons.shield_rounded),
-        MapMarker(offset: Offset.zero, color: AppColors.emergency, icon: Icons.person_pin_circle_rounded, heading: rumbo),
-      ],
-    );
+    final e = escena;
+    if (e == null) return const SizedBox(height: _altoMedio);
+    return MapaSafeLink(escena: e, alto: _altoMedio, distanciaMetros: distancia);
   }
 }
 

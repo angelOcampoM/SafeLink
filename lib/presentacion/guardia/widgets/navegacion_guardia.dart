@@ -1,9 +1,7 @@
 // CAPA: PRESENTACIÓN — widgets del guardia
-// G-06 Ruta hacia el usuario · G-07 Llegada · Esperando confirmación / atendida / escalada
+// G-06 Ruta hacia el usuario · G-07 Llegada · Esperando confirmación / atendida / escalada / terminada
 // Mapa de la ruta, tarjeta de usuario y distancia, y los estados finales de la atención.
 // No hacen: no calculan geocercas, no marcan la llegada ni navegan; avisan con callbacks.
-//
-// TODO(G-06): sustituir MapPlaceholder por GoogleMap con la misma altura.
 
 import 'package:flutter/material.dart';
 
@@ -15,26 +13,21 @@ import '../../comun/widgets/widgets.dart';
 /// Alto del mapa de la ruta (aún no hay token en AppSizes).
 const _altoMapaRuta = 300.0;
 
-/// Distancia que representa el borde del mapa simulado y radio de la geocerca.
-const _metrosBordeMapa = 3000.0;
-const _fraccionGeocerca = 0.08;
-
-/// Mapa simulado: el guardia se acerca al centro (usuario) conforme baja la distancia.
+/// Mapa de la ruta hacia el usuario (G-06).
 class MapaRutaGuardia extends StatelessWidget {
-  const MapaRutaGuardia({super.key, required this.distancia});
-  final double distancia;
+  const MapaRutaGuardia({super.key, required this.escena, required this.distancia});
+  final EscenaMapa? escena;
+  final double? distancia;
 
   @override
   Widget build(BuildContext context) {
-    final f = (distancia / _metrosBordeMapa).clamp(_fraccionGeocerca, 0.9).toDouble();
-    return MapPlaceholder(
-      height: _altoMapaRuta,
-      showRoute: true,
-      radiusFraction: _fraccionGeocerca,
-      markers: [
-        MapMarker(offset: Offset(-f, f), color: AppColors.info, icon: Icons.shield_rounded),
-        const MapMarker(offset: Offset.zero, color: AppColors.emergency, icon: Icons.person_pin_circle_rounded),
-      ],
+    final e = escena;
+    if (e == null) return const SizedBox(height: _altoMapaRuta);
+    return MapaSafeLink(
+      escena: e,
+      alto: _altoMapaRuta,
+      mostrarRutaSimulada: true,
+      distanciaMetros: distancia,
     );
   }
 }
@@ -49,7 +42,9 @@ class TarjetaUsuarioDistancia extends StatelessWidget {
     this.segundosEstimados,
   });
   final Alerta alerta;
-  final double distancia;
+
+  /// `null` mientras no hay ubicación del guardia o del usuario.
+  final double? distancia;
   final bool dentro;
 
   /// `null` mientras no se sabe dónde está el guardia.
@@ -57,6 +52,7 @@ class TarjetaUsuarioDistancia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final d = distancia;
     return SlCard(
       child: Row(
         children: [
@@ -69,20 +65,26 @@ class TarjetaUsuarioDistancia extends StatelessWidget {
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(Fmt.distance(distancia), style: context.text.displaySmall?.copyWith(color: dentro ? AppColors.success : AppColors.info)),
-              Text(
-                dentro
-                    ? 'Dentro de la zona'
-                    : segundosEstimados == null
-                        ? 'restantes'
-                        : 'restantes · llegada en ~${Fmt.duration(segundosEstimados!)}',
-                style: context.text.bodySmall,
-              ),
-            ],
-          ),
+          if (d == null)
+            Text(
+              'Calculando ubicación…',
+              style: context.text.titleMedium?.copyWith(color: AppColors.textMuted),
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(Fmt.distance(d), style: context.text.displaySmall?.copyWith(color: dentro ? AppColors.success : AppColors.info)),
+                Text(
+                  dentro
+                      ? 'Dentro de la zona'
+                      : segundosEstimados == null
+                          ? 'restantes'
+                          : 'restantes · llegada en ~${Fmt.duration(segundosEstimados!)}',
+                  style: context.text.bodySmall,
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -135,6 +137,24 @@ class AlertaEscaladaView extends StatelessWidget {
       color: AppColors.warning,
       title: 'Alerta escalada',
       message: 'El administrador revisará esta alerta (${alerta.razonEscalamiento?.etiqueta ?? 'escalada'}).',
+      action: SlButton(label: 'Volver al listado', expand: false, onPressed: onVolver),
+    );
+  }
+}
+
+/// La alerta terminó sin confirmación del usuario o fue resuelta por administración (G-06).
+class AlertaTerminadaView extends StatelessWidget {
+  const AlertaTerminadaView({super.key, required this.alerta, required this.onVolver});
+  final Alerta alerta;
+  final VoidCallback onVolver;
+
+  @override
+  Widget build(BuildContext context) {
+    return EmptyState(
+      icon: Icons.event_busy_rounded,
+      color: AppColors.textMuted,
+      title: alerta.estado.etiqueta,
+      message: 'Esta alerta terminó. Ya no necesitas ir al lugar.',
       action: SlButton(label: 'Volver al listado', expand: false, onPressed: onVolver),
     );
   }

@@ -73,7 +73,7 @@ class _DetalleAlertaPageState extends State<DetalleAlertaPage> {
                       AppSpacing.gapMd,
                       FotoEvidencia(url: a.fotoUrl, heroTag: 'foto-${a.id}'),
                       AppSpacing.gapMd,
-                      MapaDetalleAlerta(rumbo: a.rumbo),
+                      MapaDetalleAlerta(escena: vm.escena, distancia: vm.distancia),
                       AppSpacing.gapMd,
                       TarjetaDatosAlerta(alerta: a, ahora: vm.ahora, distancia: vm.distancia),
                       if (a.estado != EstadoAlerta.buscando) ...[

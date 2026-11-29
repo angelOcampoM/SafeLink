@@ -460,6 +460,56 @@ class _Specials extends StatelessWidget {
             ],
           ),
         ]),
+        _Section(
+          'MapaSafeLink',
+          note: 'En modo simulado, sin ubicación del usuario y estados de navegación.',
+          [
+            MapaSafeLink(
+              alto: 200,
+              distanciaMetros: 640,
+              escena: EscenaMapa(
+                puntos: [
+                  PuntoMapa(posicion: const PuntoGeo(18.8505, -99.2007), tipo: TipoPuntoMapa.usuario, rumbo: 40),
+                  PuntoMapa(posicion: const PuntoGeo(18.8460, -99.2050), tipo: TipoPuntoMapa.guardia),
+                ],
+                radioGeocercaMetros: 50,
+              ),
+            ),
+            AppSpacing.gapSm,
+            MapaSafeLink(
+              alto: 200,
+              escena: EscenaMapa(faltaUbicacionUsuario: true),
+            ),
+            AppSpacing.gapSm,
+            TarjetaUsuarioDistancia(
+              alerta: Alerta(
+                id: 'demo-nav',
+                usuarioId: 'u',
+                nombreUsuario: 'Rosa María Díaz',
+                telefonoUsuario: '7771234567',
+                estado: EstadoAlerta.enAtencion,
+                metodo: MetodoDisparo.toque,
+                disparadaEn: DateTime(2026, 11, 28, 10, 30),
+              ),
+              distancia: null,
+              dentro: false,
+            ),
+            AppSpacing.gapSm,
+            SlCard(
+              child: AlertaTerminadaView(
+                alerta: Alerta(
+                  id: 'demo-fin',
+                  usuarioId: 'u',
+                  nombreUsuario: 'Rosa María Díaz',
+                  estado: EstadoAlerta.sinRespuesta,
+                  metodo: MetodoDisparo.toque,
+                  disparadaEn: DateTime(2026, 11, 28, 10, 30),
+                ),
+                onVolver: () {},
+              ),
+            ),
+          ],
+        ),
         const _Section('EmptyState', [
           SlCard(
             child: EmptyState(
