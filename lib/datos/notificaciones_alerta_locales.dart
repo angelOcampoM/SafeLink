@@ -33,6 +33,10 @@ class NotificacionesAlertaLocales implements NotificacionesAlerta {
   final FlutterLocalNotificationsPlugin _plugin;
   final _tocadas = StreamController<String>.broadcast();
 
+  /// Ids que este proceso mostró. En Android anterior a 8 `getActiveNotifications()`
+  /// no informa el canal, así que el id es la otra forma de reconocer un aviso de G-02.
+  final _mostradas = <int>{};
+
   bool _inicializado = false;
 
   /// El archivo `res/raw/alerta_guardia.ogg` lo aporta el equipo (P-15). Mientras no esté se
@@ -86,6 +90,7 @@ class NotificacionesAlertaLocales implements NotificacionesAlerta {
       notificationDetails: NotificationDetails(android: _androidDetails(detalles)),
       payload: detalles.payload,
     );
+    _mostradas.add(detalles.id);
   }
 
   AndroidNotificationDetails _androidDetails(DetallesNotificacion detalles) =>
@@ -110,12 +115,28 @@ class NotificacionesAlertaLocales implements NotificacionesAlerta {
   @override
   Future<void> retirar(String alertaId) async {
     await preparar();
-    await _plugin.cancel(id: idNotificacionDe(alertaId));
+    final id = idNotificacionDe(alertaId);
+    await _plugin.cancel(id: id);
+    _mostradas.remove(id);
   }
 
+  /// Retira solo los avisos de G-02 (D57). `cancelAll()` borraría notificaciones de la app
+  /// que no son de este canal, como las de otros módulos o las que publique el sistema.
   @override
   Future<void> retirarTodas() async {
-    await _plugin.cancelAll();
+    await preparar();
+    final android = _android;
+    final ids = <int>{
+      if (android != null)
+        for (final notificacion in await android.getActiveNotifications())
+          if (notificacion.id != null && notificacion.channelId == canalAvisosGuardia)
+            notificacion.id!,
+      ..._mostradas,
+    };
+    for (final id in ids) {
+      await _plugin.cancel(id: id);
+    }
+    _mostradas.clear();
   }
 
   @override
@@ -130,6 +151,7 @@ class NotificacionesAlertaLocales implements NotificacionesAlerta {
       if (id == null || notificacion.channelId != canalAvisosGuardia) continue;
       if (idsVigentes.contains(id)) continue;
       await _plugin.cancel(id: id);
+      _mostradas.remove(id);
     }
   }
 
@@ -152,7 +174,7 @@ class NotificacionesAlertaLocales implements NotificacionesAlerta {
     final exenta = await _bloqueo.exentaDeAhorroBateria();
     return EstadoAvisos(
       notificaciones: _dePermiso(permiso),
-      pantallaCompleta: pantalla ? PermisoAviso.concedido : PermisoAviso.denegado,
+      pantallaCompleta: estadoPantallaCompleta(pantalla),
       bateria: exenta ? PermisoAviso.concedido : PermisoAviso.denegado,
     );
   }
@@ -179,3 +201,9 @@ class NotificacionesAlertaLocales implements NotificacionesAlerta {
           ? PermisoAviso.concedido
           : PermisoAviso.denegado;
 }
+
+/// Estado del permiso de pantalla completa (D57): `null` es Android anterior a 14, donde el
+/// permiso se concede al instalar y no hay nada que revisar ni pedir.
+PermisoAviso estadoPantallaCompleta(bool? puedeUsar) => puedeUsar == null
+    ? PermisoAviso.noAplica
+    : (puedeUsar ? PermisoAviso.concedido : PermisoAviso.denegado);
