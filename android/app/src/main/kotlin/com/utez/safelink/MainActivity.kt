@@ -170,8 +170,12 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    private fun puedeUsarPantallaCompleta(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+    /**
+     * `null` antes de Android 14: ahí el permiso se concede al instalar y el front debe
+     * reportar `noAplica`, no un banner que no se puede resolver (D57).
+     */
+    private fun puedeUsarPantallaCompleta(): Boolean? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
         val avisos = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         return avisos.canUseFullScreenIntent()
     }

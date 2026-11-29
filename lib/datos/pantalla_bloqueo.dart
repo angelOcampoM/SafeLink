@@ -15,7 +15,9 @@ abstract interface class PantallaBloqueo {
   Future<void> soltarSobreBloqueo();
   Future<bool> exentaDeAhorroBateria();
   Future<void> abrirAjustesBateria();
-  Future<bool> puedeUsarPantallaCompleta();
+
+  /// `null` en Android anterior a 14: ahí el permiso se concede al instalar (D57).
+  Future<bool?> puedeUsarPantallaCompleta();
   Future<void> abrirAjustesPantallaCompleta();
 }
 
@@ -45,8 +47,8 @@ class PantallaBloqueoCanal implements PantallaBloqueo {
   Future<void> abrirAjustesBateria() async => _canal.invokeMethod<void>('abrirAjustesBateria');
 
   @override
-  Future<bool> puedeUsarPantallaCompleta() async =>
-      await _canal.invokeMethod<bool>('puedeUsarPantallaCompleta') ?? true;
+  Future<bool?> puedeUsarPantallaCompleta() async =>
+      await _canal.invokeMethod<bool>('puedeUsarPantallaCompleta');
 
   @override
   Future<void> abrirAjustesPantallaCompleta() async =>
@@ -76,7 +78,7 @@ class PantallaBloqueoApagada implements PantallaBloqueo {
   Future<void> abrirAjustesBateria() async {}
 
   @override
-  Future<bool> puedeUsarPantallaCompleta() async => true;
+  Future<bool?> puedeUsarPantallaCompleta() async => true;
 
   @override
   Future<void> abrirAjustesPantallaCompleta() async {}
@@ -94,7 +96,9 @@ class PantallaBloqueoSimulada implements PantallaBloqueo {
   bool bloqueada;
   bool resultadoDesbloquear;
   bool exenta;
-  bool pantallaCompleta;
+
+  /// `null` simula Android anterior a 14 (no aplica).
+  bool? pantallaCompleta;
 
   /// Nombres de las llamadas, en el orden en que ocurrieron.
   final llamadas = <String>[];
@@ -127,7 +131,7 @@ class PantallaBloqueoSimulada implements PantallaBloqueo {
   Future<void> abrirAjustesBateria() async => llamadas.add('abrirAjustesBateria');
 
   @override
-  Future<bool> puedeUsarPantallaCompleta() async {
+  Future<bool?> puedeUsarPantallaCompleta() async {
     llamadas.add('puedeUsarPantallaCompleta');
     return pantallaCompleta;
   }
