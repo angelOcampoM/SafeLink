@@ -38,6 +38,7 @@ void main() {
     final detalles = detallesNotificacion(aviso, textos, 5);
     final textosYPayload = [
       detalles.titulo,
+      textos.tituloUrgente,
       detalles.cuerpo,
       textos.nombreCanal,
       textos.descripcionCanal,
@@ -48,6 +49,17 @@ void main() {
     expect(textosYPayload, isNot(contains('7771234567')));
     expect(textosYPayload, isNot(contains('18.84')));
     expect(textosYPayload, isNot(contains('-99.18')));
+  });
+
+  test('los textos por defecto de la notificación y el canal coinciden con UI-03', () {
+    expect(textos.titulo, 'Nueva alerta cerca de ti');
+    expect(textos.tituloUrgente, 'Alerta urgente cerca de ti');
+    expect(textos.cuerpo, 'Toca para ver el detalle y aceptarla.');
+    expect(textos.nombreCanal, 'Alertas de emergencia');
+    expect(
+      textos.descripcionCanal,
+      'Avisos de alertas cercanas. Suenan aunque el teléfono esté en silencio.',
+    );
   });
 
   group('acotado de timeoutAfter (20e)', () {

@@ -64,15 +64,15 @@ class EstadoAvisos {
       'EstadoAvisos(${notificaciones.name}, ${pantallaCompleta.name}, ${bateria.name})';
 }
 
-/// Textos provisionales (la redacción es de UI-03). Regla dura (D23): sin nombre, teléfono
-/// ni ubicación.
+/// Textos de la notificación y el canal (UI-03 · DEC-08). Regla dura (D23): sin nombre,
+/// teléfono ni ubicación.
 class TextosAvisoAlerta {
   const TextosAvisoAlerta({
-    this.titulo = 'Alerta de seguridad',
-    this.tituloUrgente = 'Alerta urgente de seguridad',
-    this.cuerpo = 'Abre SafeLink para ver la alerta.',
-    this.nombreCanal = 'Alertas del guardia',
-    this.descripcionCanal = 'Avisos de alertas nuevas para el guardia.',
+    this.titulo = 'Nueva alerta cerca de ti',
+    this.tituloUrgente = 'Alerta urgente cerca de ti',
+    this.cuerpo = 'Toca para ver el detalle y aceptarla.',
+    this.nombreCanal = 'Alertas de emergencia',
+    this.descripcionCanal = 'Avisos de alertas cercanas. Suenan aunque el teléfono esté en silencio.',
   });
 
   final String titulo;
