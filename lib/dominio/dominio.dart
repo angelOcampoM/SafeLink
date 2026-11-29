@@ -3,9 +3,11 @@
 library;
 
 export 'alerta.dart';
+export 'config_mapa.dart';
 export 'configuracion.dart';
 export 'enums.dart';
 export 'errores.dart';
+export 'escena_mapa.dart';
 export 'filtro_alertas_guardia.dart';
 export 'filtro_historial.dart';
 export 'filtro_mi_historial.dart';
