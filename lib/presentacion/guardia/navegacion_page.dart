@@ -59,16 +59,22 @@ class _NavegacionPageState extends State<NavegacionPage> {
             if (a.estado == EstadoAlerta.guardiaEnLugar) return const EsperandoConfirmacionView();
             if (a.estado == EstadoAlerta.cerrada) return AlertaAtendidaView(alerta: a, onVolver: _volverAlListado);
             if (a.estado == EstadoAlerta.escalada) return AlertaEscaladaView(alerta: a, onVolver: _volverAlListado);
+            if (a.estado == EstadoAlerta.sinRespuesta || a.estado == EstadoAlerta.resueltaPorAdmin) {
+              return AlertaTerminadaView(alerta: a, onVolver: _volverAlListado);
+            }
 
-            final distancia = vm.distancia ?? 0;
+            final distancia = vm.distancia;
             final dentro = vm.dentroDeGeocerca;
+            final etiquetaLlegue = dentro || distancia == null
+                ? 'Llegué'
+                : 'Llegué · faltan ${Fmt.distance(vm.metrosRestantes)}';
             return Column(
               children: [
                 Expanded(
                   child: ListView(
                     padding: AppSpacing.screen,
                     children: [
-                      MapaRutaGuardia(distancia: distancia),
+                      MapaRutaGuardia(escena: vm.escena, distancia: distancia),
                       AppSpacing.gapMd,
                       TarjetaUsuarioDistancia(
                         alerta: a,
@@ -100,7 +106,7 @@ class _NavegacionPageState extends State<NavegacionPage> {
                   child: Padding(
                     padding: AppSpacing.screen,
                     child: SlButton(
-                      label: dentro ? 'Llegué' : 'Llegué · faltan ${Fmt.distance(vm.metrosRestantes)}',
+                      label: etiquetaLlegue,
                       icon: Icons.where_to_vote_rounded,
                       variant: SlButtonVariant.success,
                       loading: vm.llegando,
