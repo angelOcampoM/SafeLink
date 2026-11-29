@@ -1,9 +1,9 @@
 # SafeLink — Plan de pruebas
 
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
-cubre. **132 casos: 29 de Usuario, 76 de Guardia y 27 de Administrador.**
+cubre. **133 casos: 29 de Usuario, 77 de Guardia y 27 de Administrador.**
 
-Estado al 29/11/2026 · rama `feat/UI-03-avisos` · **657 pruebas pasan**,
+Estado al 29/11/2026 · rama `feat/UI-03-avisos` · **658 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -49,7 +49,7 @@ Estado al 29/11/2026 · rama `feat/UI-03-avisos` · **657 pruebas pasan**,
 
 ---
 
-## Guardia de respuesta — 76 casos · 64 cubiertos · 12 📱
+## Guardia de respuesta — 77 casos · 65 cubiertos · 12 📱
 
 | Historia | Qué comprueba | Tipo | | Prueba |
 |---|---|---|---|---|
@@ -89,6 +89,7 @@ Estado al 29/11/2026 · rama `feat/UI-03-avisos` · **657 pruebas pasan**,
 | G-02 | Con solo la pantalla completa denegada, se abre su ajuste | Unitaria | ✅ | `listado_alertas_view_model_test` |
 | G-02 | `faltaNotificaciones` distingue las notificaciones de la pantalla completa | Unitaria | ✅ | `listado_alertas_view_model_test` |
 | G-02 | Banner de permisos del guardia y botón Abrir ajustes | Interfaz | ✅ | `g02_avisos_guardia_test` |
+| G-02 | Banner con ambos permisos denegados muestra el texto de notificaciones | Interfaz | ✅ | `g02_avisos_guardia_test` |
 | G-02 | Alerta abierta desde la notificación que ya no está disponible | Interfaz | ✅ | `g02_avisos_guardia_test` |
 | G-02 | Pantalla completa negada en Android 14+ y concedida desde Ajustes | Interfaz | 📱 | P-04 |
 | G-02 | Banner de ahorro de batería y botón Abrir ajustes | Interfaz | ✅ | `g02_avisos_guardia_test` · 📱 P-09 |
@@ -202,7 +203,7 @@ prueba automática podía ver, porque viven en la frontera con el sistema operat
 
 ## Backend, tarjeta BE-04 (despacho de alertas al guardia)
 
-Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 132 casos del front. Ninguna de estas pruebas toca FCM real (D43).
+Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 133 casos del front. Ninguna de estas pruebas toca FCM real (D43).
 
 | Historia | Qué comprueba | Tipo | Prueba |
 |---|---|---|---|
