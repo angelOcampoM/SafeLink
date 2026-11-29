@@ -8,6 +8,8 @@ import '../../../datos/abridor_enlaces.dart';
 import '../../../datos/admin_repository.dart';
 import '../../../datos/alerta_guardia_repository.dart';
 import '../../../datos/alerta_usuario_repository.dart';
+import '../../../datos/avisos_push.dart';
+import '../../../datos/notificaciones_alerta.dart';
 import '../../../datos/proveedor_ruta.dart';
 import '../../../datos/sensores.dart';
 import '../../../dominio/configuracion.dart';
@@ -24,6 +26,7 @@ import '../../admin/panel_view_model.dart';
 import '../../auth/login_view_model.dart';
 import '../../auth/registro_view_model.dart';
 import '../../guardia/alerta_entrante_view_model.dart';
+import '../../guardia/coordinador_avisos.dart';
 import '../../guardia/detalle_alerta_view_model.dart';
 import '../../guardia/historial_guardia_view_model.dart';
 import '../../guardia/inicio_guardia_view_model.dart';
@@ -52,12 +55,18 @@ class FabricaViewModels {
     this.seguimientoGuardia,
     AbridorEnlaces? enlaces,
     ProveedorRuta? rutas,
+    NotificacionesAlerta? notificaciones,
+    RegistroAvisosAbiertos? abiertos,
+    AvisosPush? avisosPush,
     this.cuentasDemo = const [],
     this.contrasenaDemo = '',
     DateTime Function()? reloj,
   })  : reloj = reloj ?? DateTime.now,
         rutas = rutas ?? const RutaLineaRecta(),
-        enlaces = enlaces ?? AbridorEnlacesSimulado();
+        enlaces = enlaces ?? AbridorEnlacesSimulado(),
+        notificaciones = notificaciones ?? const NotificacionesAlertaApagadas(),
+        abiertos = abiertos ?? RegistroAvisosAbiertos(),
+        avisosPush = avisosPush ?? const AvisosPushApagados();
 
   final SesionViewModel sesion;
   final AlertaUsuarioRepository alertasUsuario;
@@ -87,6 +96,11 @@ class FabricaViewModels {
   /// G-06: línea recta por defecto; OSRM solo si main.dart lo configura.
   final ProveedorRuta rutas;
 
+  /// G-02: notificaciones locales y el registro compartido de avisos ya abiertos.
+  final NotificacionesAlerta notificaciones;
+  final RegistroAvisosAbiertos abiertos;
+  final AvisosPush avisosPush;
+
   /// Solo en demo: cuentas que el login ofrece rellenar.
   final List<(String, String)> cuentasDemo;
   final String contrasenaDemo;
@@ -115,9 +129,22 @@ class FabricaViewModels {
 
   // ── Guardia ──
   InicioGuardiaViewModel inicioGuardia() => InicioGuardiaViewModel(alertasGuardia, sesion, reloj: reloj);
-  ListadoAlertasViewModel listadoAlertas() => ListadoAlertasViewModel(alertasGuardia, sesion, reloj: reloj);
+  ListadoAlertasViewModel listadoAlertas() => ListadoAlertasViewModel(
+        alertasGuardia,
+        sesion,
+        notificaciones: notificaciones,
+        abiertos: abiertos,
+        push: avisosPush,
+        reloj: reloj,
+      );
   AlertaEntranteViewModel alertaEntrante(String id) => AlertaEntranteViewModel(alertasGuardia, id, reloj: reloj);
-  DetalleAlertaViewModel detalleAlerta(String id) => DetalleAlertaViewModel(alertasGuardia, id, config: config, reloj: reloj);
+  DetalleAlertaViewModel detalleAlerta(String id) => DetalleAlertaViewModel(
+        alertasGuardia,
+        id,
+        config: config,
+        notificaciones: notificaciones,
+        reloj: reloj,
+      );
   NavegacionViewModel navegacion(String id) =>
       NavegacionViewModel(alertasGuardia, id, config: config, seguimiento: seguimientoGuardia, enlaces: enlaces, rutas: rutas, reloj: reloj);
   HistorialGuardiaViewModel historialGuardia() => HistorialGuardiaViewModel(alertasGuardia, reloj: reloj);
