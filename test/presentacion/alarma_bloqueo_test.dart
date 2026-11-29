@@ -50,6 +50,22 @@ void main() {
     expect(pantalla.llamadas.where((l) => l == 'mostrarSobreBloqueo'), hasLength(1));
   });
 
+  testWidgets('dos activaciones en el mismo frame piden mostrarse una sola vez', (tester) async {
+    final (alarma, pantalla, _) = await armar(tester);
+
+    alarma.activar('alt-1');
+    alarma.activar('alt-2');
+
+    expect(alarma.alertaId, 'alt-2');
+    expect(pantalla.llamadas, isNot(contains('mostrarSobreBloqueo')), reason: 'nunca antes del frame');
+
+    await tester.pump();
+    await tester.pump();
+
+    expect(pantalla.llamadas.where((l) => l == 'mostrarSobreBloqueo'), hasLength(1));
+    expect(alarma.alertaId, 'alt-2');
+  });
+
   testWidgets('18a: verAlerta desbloquea, guarda la apertura y suelta el bloqueo', (tester) async {
     final (alarma, pantalla, apertura) = await armar(tester);
     alarma.activar('alt-1');

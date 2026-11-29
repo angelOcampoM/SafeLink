@@ -22,6 +22,11 @@ class AlarmaBloqueo extends ChangeNotifier {
 
   String? _alertaId;
 
+  /// Se vuelve `true` cuando la vista ya pidió mostrarse sobre el bloqueo. Evita repetir la
+  /// llamada al cambiar de alerta y resuelve la carrera de dos activaciones en el mismo frame:
+  /// cada una programa su callback y solo la que coincide con el id final muestra la ventana.
+  bool _ventanaSolicitada = false;
+
   /// Solo el id: la vista neutra no lo muestra.
   String? get alertaId => _alertaId;
   bool get activa => _alertaId != null;
@@ -29,14 +34,15 @@ class AlarmaBloqueo extends ChangeNotifier {
   /// Muestra la vista neutra y, después del primer frame, la ventana sobre el bloqueo.
   void activar(String id) {
     if (_alertaId == id) return;
-    final yaActiva = activa;
+    final yaSolicitada = _ventanaSolicitada;
     _alertaId = id;
     notifyListeners();
     // Con el teléfono bloqueado Flutter está en paused/hidden y no programa frames.
     SchedulerBinding.instance.scheduleForcedFrame();
-    if (yaActiva) return;
+    if (yaSolicitada) return;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!activa || _alertaId != id) return;
+      _ventanaSolicitada = true;
       unawaited(_mostrarSobreBloqueo());
     });
   }
@@ -61,6 +67,7 @@ class AlarmaBloqueo extends ChangeNotifier {
 
   /// R3: primero se suelta el bloqueo y después se apaga la vista neutra.
   Future<void> desactivar() async {
+    _ventanaSolicitada = false;
     await _soltar();
     if (_alertaId == null) return;
     _alertaId = null;
@@ -87,6 +94,7 @@ class AlarmaBloqueo extends ChangeNotifier {
   void dispose() {
     // Criterio 18e: se registra soltar antes de que `activa` pase a false.
     unawaited(_soltar());
+    _ventanaSolicitada = false;
     _alertaId = null;
     super.dispose();
   }
