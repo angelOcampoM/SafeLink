@@ -29,10 +29,13 @@ fun claveFirma(nombre: String): String =
 
 android {
     namespace = "com.utez.safelink"
-    compileSdk = flutter.compileSdkVersion
+    // G-02 (LOGIC-02 · R4): flutter_local_notifications 23.x exige compileSdk 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // G-02: el plugin exige desugaring de librerías.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -84,6 +87,11 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // G-02 (LOGIC-02): requerido por flutter_local_notifications 23.x.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {

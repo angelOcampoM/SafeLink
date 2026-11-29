@@ -1,5 +1,6 @@
 // G-04 Detalle · G-05 Aceptación — ViewModel con repositorio espía.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safelink/datos/notificaciones_alerta.dart';
 import 'package:safelink/dominio/dominio.dart';
 import 'package:safelink/presentacion/comun/estado_vista.dart';
 import 'package:safelink/presentacion/guardia/detalle_alerta_view_model.dart';
@@ -112,4 +113,33 @@ void main() {
       expect(vm.escena, isNull);
     });
   });
+
+  group('G-02 · notificación y alerta no disponible (LOGIC-02)', () {
+    test('7: con NoEncontradoError, noDisponible es true y el estado sigue en error', () async {
+      final vm = DetalleAlertaViewModel(_RepoNoEncontrado(), 'alt-1', config: config);
+
+      await vm.cargar();
+
+      expect(vm.noDisponible, isTrue);
+      expect(vm.estado, isA<ErrorVista>());
+    });
+
+    test('al cargar bien se retira la notificación de esa alerta', () async {
+      final notificaciones = NotificacionesAlertaSimuladas();
+      final repo = AlertaGuardiaEspia(alerta: alertaPrueba(), guardia: guardiaPrueba());
+      final vm = DetalleAlertaViewModel(repo, 'alt-1', config: config, notificaciones: notificaciones);
+
+      await vm.cargar();
+
+      expect(vm.noDisponible, isFalse);
+      expect(notificaciones.retiradas, ['alt-1']);
+    });
+  });
+}
+
+class _RepoNoEncontrado extends AlertaGuardiaEspia {
+  _RepoNoEncontrado() : super(alerta: alertaPrueba(), guardia: guardiaPrueba());
+
+  @override
+  Future<Alerta> obtenerAlerta(String alertaId) async => throw const NoEncontradoError();
 }

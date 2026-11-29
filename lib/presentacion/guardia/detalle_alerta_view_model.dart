@@ -3,9 +3,11 @@
 // Carga la alerta y el perfil, calcula la distancia con el dominio y orquesta
 // la aceptación: primero pregunta a ReglaAlerta, luego al repositorio.
 // G-04: expone la escena del mapa (usuario, guardia, rumbo y radio) sin Flutter.
+// G-02 (C-L02-7): distingue "la alerta ya no está disponible" y retira su notificación al abrir.
 // No importa material.dart y no navega (devuelve el resultado).
 
 import '../../datos/alerta_guardia_repository.dart';
+import '../../datos/notificaciones_alerta.dart';
 import '../../dominio/dominio.dart';
 import '../comun/estado_vista.dart';
 import '../comun/view_model.dart';
@@ -13,17 +15,27 @@ import '../comun/view_model.dart';
 typedef DetalleAlerta = ({Alerta alerta, Guardia guardia});
 
 class DetalleAlertaViewModel extends ViewModel {
-  DetalleAlertaViewModel(this._alertas, this.alertaId, {required this.config, DateTime Function()? reloj})
-      : _reloj = reloj ?? DateTime.now;
+  DetalleAlertaViewModel(
+    this._alertas,
+    this.alertaId, {
+    required this.config,
+    NotificacionesAlerta? notificaciones,
+    DateTime Function()? reloj,
+  })  : _notificaciones = notificaciones ?? const NotificacionesAlertaApagadas(),
+        _reloj = reloj ?? DateTime.now;
 
   final AlertaGuardiaRepository _alertas;
   final String alertaId;
   final Configuracion config;
+  final NotificacionesAlerta _notificaciones;
   final DateTime Function() _reloj;
 
   EstadoVista<DetalleAlerta> estado = const Cargando();
   bool aceptando = false;
   String? error;
+
+  /// C-L02-7: otro guardia la tomó, se cerró o se escaló.
+  bool noDisponible = false;
 
   /// `true` cuando otro guardia ganó la alerta: la View regresa al listado.
   bool alertaTomada = false;
@@ -58,11 +70,20 @@ class DetalleAlertaViewModel extends ViewModel {
   }
 
   Future<void> cargar() async {
+    noDisponible = false;
     estado = const Cargando();
     notifyListeners();
     try {
       final r = await Future.wait<Object>([_alertas.obtenerAlerta(alertaId), _alertas.obtenerMiPerfil()]);
       estado = Listo((alerta: r[0] as Alerta, guardia: r[1] as Guardia));
+      try {
+        await _notificaciones.retirar(alertaId);
+      } on Object {
+        // La notificación no puede impedir ver la alerta.
+      }
+    } on NoEncontradoError catch (e) {
+      noDisponible = true;
+      estado = ErrorVista(ViewModel.mensajeDe(e));
     } catch (e) {
       estado = ErrorVista(ViewModel.mensajeDe(e));
     }
