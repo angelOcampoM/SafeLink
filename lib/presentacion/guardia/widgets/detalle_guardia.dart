@@ -40,12 +40,17 @@ class FotoEvidencia extends StatelessWidget {
       height: _altoMedio,
       color: AppColors.surface,
       alignment: Alignment.center,
+      padding: AppSpacing.card,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.no_photography_outlined, color: AppColors.textMuted, size: AppSizes.iconLg),
           AppSpacing.gapXs,
-          Text(url == null ? 'Fotografía no disponible' : 'No se pudo cargar la foto', style: context.text.bodyMedium),
+          Text(
+            url == null ? 'Fotografía no disponible' : 'No se pudo cargar la foto',
+            style: context.text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );
@@ -59,8 +64,16 @@ class FotoEvidencia extends StatelessWidget {
               height: _altoMedio,
               width: double.infinity,
               fit: BoxFit.cover,
+              gaplessPlayback: true,
               errorBuilder: (_, __, ___) => placeholder,
-              loadingBuilder: (_, child, p) => p == null ? child : const SizedBox(height: _altoMedio, child: LoadingView()),
+              loadingBuilder: (_, child, p) => p == null
+                  ? child
+                  : Container(
+                      height: _altoMedio,
+                      color: AppColors.surface,
+                      alignment: Alignment.center,
+                      child: const LoadingView(),
+                    ),
               // El toque solo se habilita cuando hay imagen: si falla la carga,
               // `errorBuilder` ya sustituyó todo y aquí no se llega.
               frameBuilder: (context, child, frame, sincrona) =>
@@ -81,7 +94,13 @@ class _FotoAmpliable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void abrir() => VisorFoto.abrir(context, url: url, etiqueta: _etiquetaFoto, heroTag: heroTag);
-    final foto = heroTag == null ? child : Hero(tag: heroTag!, child: child);
+    final foto = heroTag == null
+        ? child
+        : Hero(
+            tag: heroTag!,
+            flightShuttleBuilder: vueloHeroFoto(url),
+            child: child,
+          );
     return Semantics(
       button: true,
       label: 'Ampliar fotografía',
@@ -96,10 +115,11 @@ class _FotoAmpliable extends StatelessWidget {
             right: AppSpacing.xs,
             bottom: AppSpacing.xs,
             child: Container(
-              padding: const EdgeInsets.all(AppSpacing.xxs),
+              padding: const EdgeInsets.all(AppSpacing.xs),
               decoration: BoxDecoration(
-                color: AppColors.background.withValues(alpha: 0.7),
+                color: AppColors.background.withValues(alpha: 0.78),
                 borderRadius: AppRadius.brSm,
+                border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
               ),
               child: const Icon(Icons.open_in_full_rounded, size: AppSizes.iconSm, color: AppColors.textPrimary),
             ),
