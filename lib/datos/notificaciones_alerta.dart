@@ -64,7 +64,7 @@ class EstadoAvisos {
       'EstadoAvisos(${notificaciones.name}, ${pantallaCompleta.name}, ${bateria.name})';
 }
 
-/// Textos de la notificación y el canal (UI-03 · DEC-08). Regla dura (D23): sin nombre,
+/// Textos de la notificación y el canal (UI-03, paso 4). Regla dura (D23): sin nombre,
 /// teléfono ni ubicación.
 class TextosAvisoAlerta {
   const TextosAvisoAlerta({

@@ -68,7 +68,7 @@ Estado al 29/11/2026 · rama `feat/UI-03-avisos` · **657 pruebas pasan**,
 | G-02 | Lectura de `validForSeconds`, `expiresAt` y del mensaje `alert_closed` | Unitaria | ✅ | `aviso_alerta_test`, `despacho_aviso_test` |
 | G-02 | Arranque sin configuración de Firebase | Unitaria | ✅ | `avisos_push_fcm_test` |
 | G-02 | Notificación sin datos personales e id derivado de la alerta | Unitaria | ✅ | `detalles_notificacion_test` |
-| G-02 | Sin banner duplicado al abrir desde la notificación, en ambos sentidos | Unitaria | ✅ | `listado_alertas_view_model_test` |
+| G-02 | Sin banner duplicado al abrir desde la notificación, en ambos sentidos | Interfaz y unitaria | ✅ | `listado_alertas_view_model_test`, `g02_avisos_guardia_test` |
 | G-02 | Apertura en frío: login → detalle → atrás → listado | Interfaz | ✅ | `g02_apertura_desde_notificacion_test` |
 | G-02 | Alarma con el teléfono bloqueado: vista neutra y desbloqueo antes del detalle | Unitaria | ✅ | `coordinador_avisos_test`, `alarma_bloqueo_test` · 📱 P-16 |
 | G-02 | Pantalla completa sin toque | Unitaria | ✅ | `detalles_notificacion_test`, `coordinador_avisos_test` · 📱 P-19 |
@@ -90,7 +90,7 @@ Estado al 29/11/2026 · rama `feat/UI-03-avisos` · **657 pruebas pasan**,
 | G-02 | `faltaNotificaciones` distingue las notificaciones de la pantalla completa | Unitaria | ✅ | `listado_alertas_view_model_test` |
 | G-02 | Banner de permisos del guardia y botón Abrir ajustes | Interfaz | ✅ | `g02_avisos_guardia_test` |
 | G-02 | Alerta abierta desde la notificación que ya no está disponible | Interfaz | ✅ | `g02_avisos_guardia_test` |
-| G-02 | Pantalla completa negada en Android 14+ y concedida desde Ajustes | Interfaz | 📱 | Requiere dispositivo Android 14+ |
+| G-02 | Pantalla completa negada en Android 14+ y concedida desde Ajustes | Interfaz | 📱 | P-04 |
 | G-02 | Banner de ahorro de batería y botón Abrir ajustes | Interfaz | ✅ | `g02_avisos_guardia_test` · 📱 P-09 |
 | G-02 | Vista de alarma sobre el bloqueo sin datos personales | Interfaz | ✅ | `g02_alarma_bloqueo_test` · 📱 P-16 y P-19 |
 | G-03 | Función de ordenamiento de alertas | Unitaria | ✅ | `regla_prioridad_test` |
@@ -183,7 +183,7 @@ automatizaron quedan marcadas ✅, pero su confirmación final sigue en P-15 a P
 | G-02 | Fabricante con ahorro de batería agresivo (Xiaomi/Huawei) | P-09: un teléfono de esos fabricantes |
 | G-02 | Ningún frame de otra pantalla sobre el bloqueo | P-16: teléfono bloqueado |
 | G-02 | `flutter build apk --release` con AGP 9.1.1 | P-15: compilación y firma con las llaves del equipo |
-| G-02 | Pantalla completa negada en Android 14+ y concedida desde Ajustes | Teléfono con Android 14+ |
+| G-02 | Pantalla completa negada en Android 14+ y concedida desde Ajustes | P-04: teléfono con Android 14+ |
 | G-06 | Mapa real en el teléfono | Un teléfono con red y teselas (OSM o un servidor propio) |
 | G-06 | Apertura de la ruta en Google Maps | Clave de Google Maps y `url_launcher` |
 | G-06 | Ruta por calles en el teléfono | Un servidor OSRM con `RUTA_OSRM_URL` |
