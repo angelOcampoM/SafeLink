@@ -320,12 +320,12 @@ Cómo leer esta sección:
 
 **[Backend]** `PUT /users/me/device-token`, solo rol `guard`, cuerpo `{ "token": "<token FCM>" }`, responde `200 { "data": null }`.
 
-**[Front, implementado en LOGIC-01]** `RegistroDispositivo` registra el token al iniciar sesión como guardia, al restaurar la sesión y cuando FCM lo rota; al cerrar sesión borra el token local. La parte de permisos del sistema sigue pendiente (LOGIC-02, sección 10.4).
+**[Front, implementado en LOGIC-01]** `RegistroDispositivo` registra el token al iniciar sesión como guardia, al restaurar la sesión y cuando FCM lo rota; al cerrar sesión borra el token local. Los permisos del sistema los pide LOGIC-02 antes de registrar (D57, sección 10.4).
 
 Flujo que el cliente sigue:
 
 1. Iniciar sesión como guardia (`POST /auth/login`).
-2. Pedir permiso de notificaciones (sección 10.4; pendiente en LOGIC-02) y obtener el token FCM con `getToken()`.
+2. Pedir permiso de notificaciones (sección 10.4; implementado en LOGIC-02) y obtener el token FCM con `getToken()`.
 3. Enviar el token con `PUT /users/me/device-token`.
 4. Volver a registrarlo en cada uno de estos casos:
    - cuando Firebase notifique un token nuevo (`onTokenRefresh`): FCM rota tokens y el anterior deja de servir;
@@ -376,7 +376,7 @@ El cierre solo lleva el id, va con prioridad `NORMAL`, sin `apns` y con `ttl = A
 
 ### 10.4 Android: canal de alarma, pantalla completa y permisos
 
-Todo esto es **[Recomendación, no verificada]**: no existe aún en `lib/` ni en `android/` de este repo.
+**Implementado por D57.** Lo que sigue describe el comportamiento real de LOGIC-02: la app construye la notificación local con `flutter_local_notifications` 23.x, canal `safelink_alertas_guardia_v1` (importancia máxima, audio de alarma, visibilidad pública y pantalla completa), permiso de notificaciones con `permission_handler` y pantalla completa comprobada con `canUseFullScreenIntent()`. La regla antigua de usar el canal de alarma solo para `urgent == "true"` queda reemplazada: todas las alertas usan ese canal.
 
 - **Permiso de notificaciones (Android 13+):** declarar `POST_NOTIFICATIONS` en el manifest y pedirlo en tiempo de ejecución. Sin él, no se muestra la notificación local. El guardia no ve pantalla de permisos al iniciar sesión (decisión del 01/11 en `docs/PLAN_DE_PRUEBAS.md`), así que hay que decidir dónde se pide.
 - **Canal de notificación de alta importancia:** crear un canal para alertas (importancia alta, sonido de alarma, vibración, visibilidad pública en pantalla de bloqueo) y usarlo al construir la notificación cuando `urgent == "true"`; para `urgent == "false"` basta un canal de importancia alta normal. Los canales no se pueden endurecer después de creados (el usuario los controla): define bien el nombre y la importancia desde el inicio.
@@ -394,6 +394,8 @@ Todo esto es **[Recomendación, no verificada]**: no existe aún en `lib/` ni en
 - **[Backend]** El texto visible lo manda el servidor en `aps.alert` y es genérico, así que lo que muestra iOS es `SafeLink` / `Nueva alerta cerca de ti`. El `alertId` y `urgent` llegan como datos. iOS no tiene full-screen intent; las alertas críticas (que saltan el silencio) exigen un permiso especial de Apple que este backend no usa.
 
 ### 10.6 Qué hacer al tocar el aviso
+
+**Implementado por D57.** `CoordinadorAvisos` recibe el toque o el arranque en frío, guarda el `alertaId` en `AperturaPendiente` y lo resuelve cuando hay sesión de guardia: primero el listado y luego el detalle. Si el teléfono está bloqueado, la alarma se muestra sobre el bloqueo y el detalle espera al desbloqueo. Los pasos de abajo siguen siendo el contrato de datos que aplica la API.
 
 1. Leer `alertId` de los datos y llevar al guardia a la pantalla de detalle de esa alerta. Si no hay sesión, ir a login y reanudar después.
 2. Pedir `GET /guard/alerts/:id` (o abrir el canal `guard/alerts/:id`). **Nunca confiar en el push para autorizar o mostrar datos:** el servidor revalida visibilidad, turno, cobertura y que no esté ignorada.

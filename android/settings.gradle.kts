@@ -19,7 +19,7 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.1.0" apply false
+    id("com.android.application") version "9.1.1" apply false
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
     // G-02 (D56): se aplica solo si existe android/app/google-services.json (ver app/build.gradle.kts).
     id("com.google.gms.google-services") version "4.4.4" apply false

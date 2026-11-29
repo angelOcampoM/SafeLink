@@ -9,7 +9,7 @@
 import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb, kProfileMode, kReleaseMode;
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint, kIsWeb, kProfileMode, kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -37,6 +37,9 @@ import 'datos/nube_admin_repository.dart';
 import 'datos/nube_alerta_guardia_repository.dart';
 import 'datos/nube_alerta_usuario_repository.dart';
 import 'datos/nube_auth_repository.dart';
+import 'datos/notificaciones_alerta.dart';
+import 'datos/notificaciones_alerta_locales.dart';
+import 'datos/pantalla_bloqueo.dart';
 import 'datos/permisos_sistema.dart';
 import 'datos/permisos_sistema_real.dart';
 import 'datos/proveedor_ruta.dart';
@@ -53,9 +56,13 @@ import 'datos/url_api.dart';
 import 'dominio/config_mapa.dart';
 import 'dominio/configuracion.dart';
 import 'presentacion/comun/rutas/app_router.dart';
+import 'presentacion/comun/rutas/app_routes.dart';
+import 'presentacion/comun/rutas/apertura_pendiente.dart';
 import 'presentacion/comun/rutas/fabrica_view_models.dart';
 import 'presentacion/comun/tema/theme.dart';
 import 'presentacion/comun/widgets/ambiente_mapa.dart';
+import 'presentacion/guardia/alarma_bloqueo.dart';
+import 'presentacion/guardia/coordinador_avisos.dart';
 import 'presentacion/guardia/registro_dispositivo.dart';
 import 'presentacion/guardia/seguimiento_guardia.dart';
 import 'presentacion/sesion/sesion_view_model.dart';
@@ -95,6 +102,13 @@ Future<void> main() async {
   if (urlApi.isNotEmpty && !urlSegura) {
     debugPrint('API_URL ignorada: en release/profile debe empezar con https://. Se usa el modo simulado.');
   }
+  final conAvisosNativos = enTelefono && Platform.isAndroid;
+  final pantallaBloqueo = conAvisosNativos ? PantallaBloqueoCanal() : const PantallaBloqueoApagada();
+  final notificaciones = conAvisosNativos
+      ? NotificacionesAlertaLocales(bloqueo: pantallaBloqueo)
+      : const NotificacionesAlertaApagadas();
+  // G-02 (DEC-09): la ruta visible se publica para decidir si el aviso se muestra.
+  final rutaActual = ValueNotifier<String>(AppRoutes.login);
   final dependencias = Dependencias.crear(
     usarNube: urlApi.isNotEmpty ? urlSegura : usarNube,
     tasaFallo: tasaFallo,
@@ -103,9 +117,12 @@ Future<void> main() async {
     almacenTokens: DispositivoAlmacenTokens(),
     // G-02 (D56): push solo en Android. Sin `google-services.json`, AvisosPushFcm devuelve
     // la versión apagada y la app sigue funcionando con el SSE.
-    avisosPush: enTelefono && Platform.isAndroid
+    avisosPush: conAvisosNativos
         ? await AvisosPushFcm.crear()
         : const AvisosPushApagados(),
+    notificaciones: notificaciones,
+    pantallaBloqueo: pantallaBloqueo,
+    rutaActual: rutaActual,
     // U-05: en Android las pulsaciones llegan del servicio de accesibilidad real, que
     // funciona con la pantalla bloqueada. En las demás plataformas (y en las pruebas)
     // se queda el simulado: null significa "usa el de siempre".
@@ -134,7 +151,17 @@ Future<void> main() async {
   );
   // U-02: si quedó una sesión abierta, se entra directo sin pasar por el login.
   await dependencias.sesion.restaurar();
-  runApp(SafeLinkApp(dependencias: dependencias));
+  // G-02 (R1): el router existe antes de iniciar los avisos, para publicar la ruta visible.
+  final router = crearRouter(dependencias.sesion, dependencias.fabrica);
+  void actualizarRutaVisible() {
+    final ruta = router.routerDelegate.currentConfiguration.uri.path;
+    if (dependencias.rutaActual.value != ruta) dependencias.rutaActual.value = ruta;
+  }
+  router.routerDelegate.addListener(actualizarRutaVisible);
+  actualizarRutaVisible();
+  // G-02 (R1 y auditoría C): antes de runApp, con un límite de 3 s.
+  await iniciarAvisosAlArrancar(dependencias.coordinadorAvisos);
+  runApp(SafeLinkApp(dependencias: dependencias, router: router));
 }
 
 /// Los cuatro contratos ya armados, más la fábrica de ViewModels.
@@ -147,6 +174,9 @@ class Dependencias {
     this.config = Configuracion.porDefecto,
     this.configMapa = ConfigMapa.simulada,
     this.rutas = const RutaLineaRecta(),
+    NotificacionesAlerta? notificaciones,
+    PantallaBloqueo? pantallaBloqueo,
+    ValueNotifier<String>? rutaActual,
     SesionGuardada? sesionGuardada,
     Camara? camara,
     Ubicacion? ubicacion,
@@ -158,6 +188,9 @@ class Dependencias {
     AvisosPush? avisosPush,
     void Function()? iniciarSimulaciones,
   })  : sesionGuardada = sesionGuardada ?? MemoriaSesionGuardada(),
+        notificaciones = notificaciones ?? const NotificacionesAlertaApagadas(),
+        pantallaBloqueo = pantallaBloqueo ?? const PantallaBloqueoApagada(),
+        rutaActual = rutaActual ?? ValueNotifier<String>(AppRoutes.login),
         enlaces = enlaces ?? AbridorEnlacesSimulado(),
         avisosPush = avisosPush ?? const AvisosPushApagados(),
         camara = camara ?? CamaraSimulada(),
@@ -168,6 +201,20 @@ class Dependencias {
         permisos = permisos ?? const PermisosConcedidos(),
         iniciarSimulaciones = iniciarSimulaciones ?? _nada {
     sesion = SesionViewModel(auth, this.sesionGuardada, permisos: this.permisos);
+    // G-02: la apertura y la alarma viven con la sesión; el coordinador las une con el push.
+    apertura = AperturaPendiente();
+    abiertos = RegistroAvisosAbiertos();
+    alarma = AlarmaBloqueo(bloqueo: this.pantallaBloqueo, apertura: apertura);
+    coordinadorAvisos = CoordinadorAvisos(
+      push: this.avisosPush,
+      notificaciones: this.notificaciones,
+      apertura: apertura,
+      sesion: sesion,
+      abiertos: abiertos,
+      bloqueo: this.pantallaBloqueo,
+      alarma: alarma,
+      rutaActual: this.rutaActual,
+    );
     disparoRapido = DisparoRapido(
       servicio: this.servicioDisparoRapido,
       vibrador: this.vibrador,
@@ -204,6 +251,9 @@ class Dependencias {
             push: this.avisosPush,
             alertas: alertasGuardia,
             sesion: sesion,
+            // G-02 (DEC-06): los permisos se piden una vez por sesión de guardia y su
+            // resultado no bloquea el registro del token.
+            antesDeRegistrar: () => this.notificaciones.pedirPermisos(),
           );
     fabrica = FabricaViewModels(
       sesion: sesion,
@@ -219,6 +269,9 @@ class Dependencias {
       seguimientoGuardia: seguimientoGuardia,
       enlaces: this.enlaces,
       rutas: rutas,
+      notificaciones: this.notificaciones,
+      abiertos: abiertos,
+      avisosPush: this.avisosPush,
       cuentasDemo: DatosSemilla.cuentasDemo,
       contrasenaDemo: DatosSemilla.contrasena,
     );
@@ -232,6 +285,9 @@ class Dependencias {
     Configuracion config = Configuracion.porDefecto,
     ConfigMapa configMapa = ConfigMapa.simulada,
     ProveedorRuta rutas = const RutaLineaRecta(),
+    NotificacionesAlerta? notificaciones,
+    PantallaBloqueo? pantallaBloqueo,
+    ValueNotifier<String>? rutaActual,
     SesionGuardada? sesionGuardada,
     String urlApi = '',
     AlmacenTokens? almacenTokens,
@@ -260,6 +316,9 @@ class Dependencias {
         config: config,
         configMapa: configMapa,
         rutas: rutas,
+        notificaciones: notificaciones,
+        pantallaBloqueo: pantallaBloqueo,
+        rutaActual: rutaActual,
         sesionGuardada: sesionGuardada,
         servicioDisparoRapido: servicioDisparoRapido,
         vibrador: vibrador,
@@ -281,6 +340,9 @@ class Dependencias {
       config: config,
       configMapa: configMapa,
       rutas: rutas,
+      notificaciones: notificaciones,
+      pantallaBloqueo: pantallaBloqueo,
+      rutaActual: rutaActual,
       sesionGuardada: sesionGuardada,
       servicioDisparoRapido: servicioDisparoRapido,
       vibrador: vibrador,
@@ -305,6 +367,20 @@ class Dependencias {
 
   /// D59: cálculo de la ruta; por defecto la línea recta, sin red.
   final ProveedorRuta rutas;
+
+  /// G-02: notificaciones locales (reales en Android, apagadas en el resto).
+  final NotificacionesAlerta notificaciones;
+
+  /// G-02: bloqueo, pantalla completa y batería (canal nativo en Android).
+  final PantallaBloqueo pantallaBloqueo;
+
+  /// G-02 (DEC-09): ruta visible, sin query, para decidir si se publica un aviso.
+  final ValueNotifier<String> rutaActual;
+
+  late final AperturaPendiente apertura;
+  late final RegistroAvisosAbiertos abiertos;
+  late final AlarmaBloqueo alarma;
+  late final CoordinadorAvisos coordinadorAvisos;
   final SesionGuardada sesionGuardada;
 
   /// U-06 · U-07: sensores. Hoy simulados; al enchufar los plugins reales
@@ -356,8 +432,11 @@ class Dependencias {
 }
 
 class SafeLinkApp extends StatefulWidget {
-  const SafeLinkApp({super.key, required this.dependencias, this.simular = true});
+  const SafeLinkApp({super.key, required this.dependencias, this.router, this.simular = true});
   final Dependencias dependencias;
+
+  /// G-02 (R1): main.dart lo crea antes de iniciar los avisos para publicar la ruta visible.
+  final GoRouter? router;
 
   /// `false` en pruebas de interfaz: sin timers de fondo.
   final bool simular;
@@ -367,7 +446,10 @@ class SafeLinkApp extends StatefulWidget {
 }
 
 class _SafeLinkAppState extends State<SafeLinkApp> {
-  late final GoRouter _router = crearRouter(widget.dependencias.sesion, widget.dependencias.fabrica);
+  late final GoRouter _router =
+      widget.router ?? crearRouter(widget.dependencias.sesion, widget.dependencias.fabrica);
+  late final AppLifecycleListener _ciclo;
+  bool _aperturaProgramada = false;
 
   @override
   void initState() {
@@ -375,7 +457,62 @@ class _SafeLinkAppState extends State<SafeLinkApp> {
     widget.dependencias.seguimiento.iniciar(); // U-07
     widget.dependencias.seguimientoGuardia?.iniciar(); // CR-F02
     widget.dependencias.registroDispositivo?.iniciar(); // G-02 (D56)
+    widget.dependencias.apertura.addListener(_programarApertura);
+    widget.dependencias.sesion.addListener(_programarApertura);
+    widget.dependencias.alarma.addListener(_programarApertura);
+    _ciclo = AppLifecycleListener(
+      onResume: () => unawaited(widget.dependencias.alarma.revisarAlVolver()),
+    );
+    _programarApertura();
     if (widget.simular) widget.dependencias.iniciarSimulaciones();
+  }
+
+  /// C-L02-5, ejecución: primero frames de go_router, después el listado y el detalle.
+  void _programarApertura() {
+    if (_aperturaProgramada) return;
+    final id = widget.dependencias.apertura.alertaId;
+    if (id == null) return;
+    final usuario = widget.dependencias.sesion.usuario;
+    if (ResolverApertura.debeDescartar(usuario)) {
+      widget.dependencias.apertura.tomar();
+      return;
+    }
+    final destino = ResolverApertura.destino(
+      usuario: usuario,
+      bloqueado: widget.dependencias.alarma.activa,
+      alertaId: id,
+    );
+    if (destino == null) return;
+    _aperturaProgramada = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _aperturaProgramada = false;
+      if (!mounted) return;
+      final idActual = widget.dependencias.apertura.alertaId;
+      if (idActual == null) return;
+      final usuarioActual = widget.dependencias.sesion.usuario;
+      final destinoActual = ResolverApertura.destino(
+        usuario: usuarioActual,
+        bloqueado: widget.dependencias.alarma.activa,
+        alertaId: idActual,
+      );
+      if (destinoActual == null) return;
+      widget.dependencias.apertura.tomar();
+      _router.go(AppRoutes.guardAlerts);
+      // Otro frame para que "atrás" vuelva al listado, no al login.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _router.push(destinoActual);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _ciclo.dispose();
+    widget.dependencias.apertura.removeListener(_programarApertura);
+    widget.dependencias.sesion.removeListener(_programarApertura);
+    widget.dependencias.alarma.removeListener(_programarApertura);
+    super.dispose();
   }
 
   @override
@@ -391,6 +528,10 @@ class _SafeLinkAppState extends State<SafeLinkApp> {
         locale: const Locale('es', 'MX'),
         supportedLocales: const [Locale('es', 'MX'), Locale('es')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => AlarmaBloqueoScope(
+          alarma: widget.dependencias.alarma,
+          child: child ?? const SizedBox.shrink(),
+        ),
         routerConfig: _router,
       ),
     );

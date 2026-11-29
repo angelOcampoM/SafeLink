@@ -1,9 +1,9 @@
 # SafeLink — Plan de pruebas
 
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
-cubre. **106 casos: 29 de Usuario, 50 de Guardia y 27 de Administrador.**
+cubre. **120 casos: 29 de Usuario, 64 de Guardia y 27 de Administrador.**
 
-Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **586 pruebas pasan**,
+Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **640 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -49,7 +49,7 @@ Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **586 pruebas pasan**,
 
 ---
 
-## Guardia de respuesta — 50 casos · 43 cubiertos · 7 📱
+## Guardia de respuesta — 64 casos · 53 cubiertos · 11 📱
 
 | Historia | Qué comprueba | Tipo | | Prueba |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **586 pruebas pasan**,
 | G-01 | Redirección según el rol | Unitaria | ✅ | `redireccion_rol_test` |
 | G-01 | Acceso solo con cuentas creadas por el administrador | Integración | ✅ | `editar_guardia_view_model_test`, `contrato_repositorios_test` |
 | G-02 | Filtro de guardias que reciben la notificación | Unitaria | ✅ | `alertas_por_guardia_test` |
-| G-02 | Apertura del detalle desde la notificación | Interfaz | 📱 | Requiere FCM |
+| G-02 | Apertura del detalle desde la notificación | Interfaz y unitaria | ✅ | `coordinador_avisos_test` · 📱 P-16 |
 | G-02 | Envío solo a los guardias que corresponden | Integración | ✅ | `alertas_por_guardia_test` |
 | G-02 | Recepción en Android con el teléfono en silencio | Integración | 📱 | Requiere dispositivo |
 | G-02 | Recepción en iOS | Integración | 📱 | Requiere dispositivo |
@@ -67,6 +67,20 @@ Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **586 pruebas pasan**,
 | G-02 | El 429 lleva el `Retry-After` de la cabecera, o 60 s si falta, entre 1 s y 300 s | Unitaria | ✅ | `retry_after_test`, `errores_test` |
 | G-02 | Lectura de `validForSeconds`, `expiresAt` y del mensaje `alert_closed` | Unitaria | ✅ | `aviso_alerta_test`, `despacho_aviso_test` |
 | G-02 | Arranque sin configuración de Firebase | Unitaria | ✅ | `avisos_push_fcm_test` |
+| G-02 | Notificación sin datos personales e id derivado de la alerta | Unitaria | ✅ | `detalles_notificacion_test` |
+| G-02 | Sin banner duplicado al abrir desde la notificación, en ambos sentidos | Unitaria | ✅ | `listado_alertas_view_model_test` |
+| G-02 | Apertura en frío: login → detalle → atrás → listado | Interfaz | ✅ | `g02_apertura_desde_notificacion_test` |
+| G-02 | Alarma con el teléfono bloqueado: vista neutra y desbloqueo antes del detalle | Unitaria | ✅ | `coordinador_avisos_test`, `alarma_bloqueo_test` · 📱 P-16 |
+| G-02 | Pantalla completa sin toque | Unitaria | ✅ | `detalles_notificacion_test`, `coordinador_avisos_test` · 📱 P-19 |
+| G-02 | Sonido propio, pantalla completa y toque en APK release (R8) | Interfaz | 📱 | P-15 |
+| G-02 | App cerrada a la fuerza | Integración | 📱 | Limitación de plataforma |
+| G-02 | Fabricante con ahorro de batería agresivo (Xiaomi/Huawei) | Integración | 📱 | P-09, con el banner de DEC-11 |
+| G-02 | Aviso en primer plano fuera del listado: notificación sin pantalla completa | Unitaria | ✅ | `coordinador_avisos_test` · 📱 P-18 |
+| G-02 | Retiro del aviso al salir del stream o con `alert_closed`, y `timeoutAfter` acotado | Unitaria | ✅ | `listado_alertas_view_model_test`, `detalles_notificacion_test` · 📱 P-17 |
+| G-02 | Con el reloj del teléfono adelantado, la alerta se muestra igual | Unitaria | ✅ | `detalles_notificacion_test` · 📱 P-21 |
+| G-02 | El arranque no espera más de 3 s a los avisos | Unitaria | ✅ | `coordinador_avisos_test` |
+| G-02 | Ningún frame de otra pantalla sobre el bloqueo | Interfaz | 📱 | P-16 |
+| G-02 | `flutter build apk --release` con AGP 9.1.1 | Integración | 📱 | P-15 |
 | G-03 | Función de ordenamiento de alertas | Unitaria | ✅ | `regla_prioridad_test` |
 | G-03 | Información e indicadores de cada tarjeta | Interfaz | ✅ | `g03_filtros_listado_test`, `ds_componentes_test` |
 | G-03 | Estado vacío del listado | Interfaz | ✅ | `g03_recarga_guardia_test` |
@@ -140,18 +154,23 @@ Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **586 pruebas pasan**,
 
 ---
 
-## Los 7 casos que no se pueden automatizar
+## Los 11 casos que no se pueden automatizar
 
 Son los marcados 📱 en la tabla del guardia. Necesitan servicios externos que el
 proyecto todavía no tiene: notificaciones push reales (FCM), teselas de un mapa
 real, un servidor OSRM, la app de Google Maps instalada y un teléfono iOS, que
-además no existe (no hay carpeta `ios/`).
+además no existe (no hay carpeta `ios/`). Las partes de lógica de G-02 que sí se
+automatizaron quedan marcadas ✅, pero su confirmación final sigue en P-15 a P-21.
 
 | Historia | Caso | Qué hace falta |
 |---|---|---|
-| G-02 | Apertura del detalle desde la notificación | Un proyecto de Firebase |
 | G-02 | Recepción en Android con el teléfono en silencio | Un proyecto de Firebase |
 | G-02 | Recepción en iOS | No hay app de iOS |
+| G-02 | Sonido propio, pantalla completa y toque en APK release (R8) | P-15: teléfono con el APK release |
+| G-02 | App cerrada a la fuerza | Limitación de plataforma: no hay entrega hasta reabrir |
+| G-02 | Fabricante con ahorro de batería agresivo (Xiaomi/Huawei) | P-09: un teléfono de esos fabricantes |
+| G-02 | Ningún frame de otra pantalla sobre el bloqueo | P-16: teléfono bloqueado |
+| G-02 | `flutter build apk --release` con AGP 9.1.1 | P-15: compilación y firma con las llaves del equipo |
 | G-06 | Mapa real en el teléfono | Un teléfono con red y teselas (OSM o un servidor propio) |
 | G-06 | Apertura de la ruta en Google Maps | Clave de Google Maps y `url_launcher` |
 | G-06 | Ruta por calles en el teléfono | Un servidor OSRM con `RUTA_OSRM_URL` |
@@ -170,7 +189,7 @@ prueba automática podía ver, porque viven en la frontera con el sistema operat
 
 ## Backend, tarjeta BE-04 (despacho de alertas al guardia)
 
-Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 106 casos del front. Ninguna de estas pruebas toca FCM real (D43).
+Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 120 casos del front. Ninguna de estas pruebas toca FCM real (D43).
 
 | Historia | Qué comprueba | Tipo | Prueba |
 |---|---|---|---|
