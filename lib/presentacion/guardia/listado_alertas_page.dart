@@ -47,7 +47,7 @@ class _ListadoAlertasPageState extends State<ListadoAlertasPage> with RecargaAlV
   }
 
   Future<void> _verEntrante(String id) async {
-    await vm.abrirEntrante();
+    if (!await vm.abrirEntrante()) return;
     if (!mounted) return;
     context.push(AppRoutes.guardIncoming(id));
   }
