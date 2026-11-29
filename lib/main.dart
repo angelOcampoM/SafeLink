@@ -48,6 +48,7 @@ import 'datos/servicio_disparo_rapido_nativo.dart';
 import 'datos/servicio_disparo_rapido_simulado.dart';
 import 'datos/sesion_guardada.dart';
 import 'datos/url_api.dart';
+import 'dominio/config_mapa.dart';
 import 'dominio/configuracion.dart';
 import 'presentacion/comun/rutas/app_router.dart';
 import 'presentacion/comun/rutas/fabrica_view_models.dart';
@@ -70,6 +71,12 @@ const usarNube = bool.fromEnvironment('USAR_NUBE') || urlApi != '';
 
 /// Solo con `usarNube = true`: probabilidad de que falle cada petición (0.0–1.0).
 const tasaFallo = 0.0;
+
+/// D58: `MAPA=simulado` deja el dibujo; con teselas, la URL y la atribución se configuran
+/// con `--dart-define`. En el teléfono y en web, sin URL, se usan las teselas públicas de OSM.
+const modoMapa = String.fromEnvironment('MAPA');
+const urlTeselasMapa = String.fromEnvironment('MAPA_TESELAS_URL');
+const atribucionMapa = String.fromEnvironment('MAPA_ATRIBUCION');
 
 /// ¿Esto corre en un teléfono? Solo ahí existen cámara, GPS y permisos del sistema; en web,
 /// escritorio y pruebas se usan los simulados y la demo sigue funcionando igual.
@@ -107,6 +114,13 @@ Future<void> main() async {
     permisos: enTelefono ? const PermisosSistemaReal() : null,
     // G-06 (CR-F04): "Abrir en Google Maps" con url_launcher en el teléfono.
     enlaces: enTelefono ? const AbridorEnlacesReal() : null,
+    // D58: teselas reales en el teléfono y en web; el escritorio sigue con el dibujo (DEC-12 A).
+    configMapa: ConfigMapa.desdeEntorno(
+      modo: modoMapa,
+      url: urlTeselasMapa,
+      atribucion: atribucionMapa,
+      plataformaConMapa: enTelefono || kIsWeb,
+    ),
   );
   // U-02: si quedó una sesión abierta, se entra directo sin pasar por el login.
   await dependencias.sesion.restaurar();
@@ -121,6 +135,7 @@ class Dependencias {
     required this.alertasGuardia,
     required this.admin,
     this.config = Configuracion.porDefecto,
+    this.configMapa = ConfigMapa.simulada,
     SesionGuardada? sesionGuardada,
     Camara? camara,
     Ubicacion? ubicacion,
@@ -203,6 +218,7 @@ class Dependencias {
     required bool usarNube,
     double tasaFallo = 0.0,
     Configuracion config = Configuracion.porDefecto,
+    ConfigMapa configMapa = ConfigMapa.simulada,
     SesionGuardada? sesionGuardada,
     String urlApi = '',
     AlmacenTokens? almacenTokens,
@@ -229,6 +245,7 @@ class Dependencias {
         alertasGuardia: NubeAlertaGuardiaRepository(servicio),
         admin: NubeAdminRepository(servicio),
         config: config,
+        configMapa: configMapa,
         sesionGuardada: sesionGuardada,
         servicioDisparoRapido: servicioDisparoRapido,
         vibrador: vibrador,
@@ -248,6 +265,7 @@ class Dependencias {
       alertasGuardia: MemoriaAlertaGuardiaRepository(db),
       admin: MemoriaAdminRepository(db),
       config: config,
+      configMapa: configMapa,
       sesionGuardada: sesionGuardada,
       servicioDisparoRapido: servicioDisparoRapido,
       vibrador: vibrador,
@@ -266,6 +284,9 @@ class Dependencias {
   final AlertaGuardiaRepository alertasGuardia;
   final AdminRepository admin;
   final Configuracion config;
+
+  /// D58: teselas reales o dibujo simulado. UI-01 lo publica en el árbol para los mapas.
+  final ConfigMapa configMapa;
   final SesionGuardada sesionGuardada;
 
   /// U-06 · U-07: sensores. Hoy simulados; al enchufar los plugins reales
