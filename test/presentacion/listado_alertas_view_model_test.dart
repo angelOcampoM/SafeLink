@@ -235,6 +235,74 @@ void main() {
       vm.dispose();
       await repo.cerrar();
     });
+
+    test('ambos denegados abre notificaciones', () async {
+      final repo = _RepoLista();
+      final notificaciones = NotificacionesAlertaSimuladas(
+        estadoActual: const EstadoAvisos(
+          notificaciones: PermisoAviso.denegado,
+          pantallaCompleta: PermisoAviso.denegado,
+          bateria: PermisoAviso.concedido,
+        ),
+      );
+      final vm = crear(repo, notificaciones: notificaciones);
+      await vm.revisarAvisos();
+
+      await vm.abrirAjustesAvisos();
+
+      expect(notificaciones.ajustesNotificaciones, 1);
+      expect(notificaciones.ajustesPantallaCompleta, 0);
+      vm.dispose();
+      await repo.cerrar();
+    });
+
+    test('solo pantalla completa denegada abre pantalla completa', () async {
+      final repo = _RepoLista();
+      final notificaciones = NotificacionesAlertaSimuladas(
+        estadoActual: const EstadoAvisos(
+          notificaciones: PermisoAviso.concedido,
+          pantallaCompleta: PermisoAviso.denegado,
+          bateria: PermisoAviso.concedido,
+        ),
+      );
+      final vm = crear(repo, notificaciones: notificaciones);
+      await vm.revisarAvisos();
+
+      await vm.abrirAjustesAvisos();
+
+      expect(notificaciones.ajustesPantallaCompleta, 1);
+      expect(notificaciones.ajustesNotificaciones, 0);
+      vm.dispose();
+      await repo.cerrar();
+    });
+
+    test('faltaNotificaciones solo es verdadera con las notificaciones denegadas', () async {
+      final repo = _RepoLista();
+      final notificaciones = NotificacionesAlertaSimuladas(
+        estadoActual: const EstadoAvisos(
+          notificaciones: PermisoAviso.concedido,
+          pantallaCompleta: PermisoAviso.denegado,
+          bateria: PermisoAviso.concedido,
+        ),
+      );
+      final vm = crear(repo, notificaciones: notificaciones);
+      await vm.revisarAvisos();
+
+      expect(vm.faltaNotificaciones, isFalse);
+      expect(vm.faltaPantallaCompleta, isTrue);
+
+      notificaciones.estadoActual = const EstadoAvisos(
+        notificaciones: PermisoAviso.denegado,
+        pantallaCompleta: PermisoAviso.denegado,
+        bateria: PermisoAviso.concedido,
+      );
+      await vm.revisarAvisos();
+
+      expect(vm.faltaNotificaciones, isTrue);
+      expect(vm.faltaPantallaCompleta, isTrue);
+      vm.dispose();
+      await repo.cerrar();
+    });
   });
 }
 
