@@ -5,7 +5,9 @@ import 'package:safelink/datos/notificaciones_alerta.dart';
 import 'package:safelink/datos/pantalla_bloqueo.dart';
 import 'package:safelink/main.dart';
 import 'package:safelink/presentacion/comun/rutas/app_router.dart';
+import 'package:safelink/presentacion/comun/rutas/app_routes.dart';
 import 'package:safelink/presentacion/comun/tema/theme.dart';
+import 'package:safelink/presentacion/guardia/widgets/vista_alarma_bloqueo.dart';
 
 void main() {
   setUpAll(AppTypography.useSystemFontForTests);
@@ -62,24 +64,47 @@ void main() {
 
   testWidgets('con el teléfono bloqueado no navega hasta que el guardia desbloquea', (tester) async {
     final deps = await armar(tester, tocada: 'alt-102', bloqueada: true);
-    await tester.runAsync(() => deps.sesion.iniciarSesion('guardia@safelink.mx', 'SafeLink1'));
     final router = crearRouter(deps.sesion, deps.fabrica);
 
     await tester.pumpWidget(SafeLinkApp(dependencias: deps, router: router, simular: false));
+    await tester.pumpAndSettle();
+
+    // En frío, sin sesión y con el teléfono bloqueado: la capa neutra cubre el router.
+    expect(deps.sesion.usuario, isNull);
+    expect(find.byType(VistaAlarmaBloqueo), findsOneWidget);
+    expect(find.text('Aceptar alerta'), findsNothing);
+    expect(deps.apertura.alertaId, isNull);
+    expect(router.routerDelegate.currentConfiguration.last.matchedLocation, AppRoutes.login);
+
+    // "Ver alerta" desbloquea y deja la apertura pendiente; el login queda usable.
+    await tester.tap(find.text('Ver alerta'));
+    await tester.pumpAndSettle();
+
+    expect((deps.pantallaBloqueo as PantallaBloqueoSimulada).llamadas, contains('desbloquear'));
+    expect(find.byType(VistaAlarmaBloqueo), findsNothing);
+    expect(deps.alarma.activa, isFalse);
+    expect(deps.apertura.alertaId, 'alt-102');
+    expect(find.text('Bienvenido de nuevo'), findsOneWidget);
+    expect(router.routerDelegate.currentConfiguration.last.matchedLocation, AppRoutes.login);
+
+    // El guardia entra por la pantalla de login; se abre el detalle de la alerta tocada.
+    await entrar(tester, 'guardia@safelink.mx');
+
+    expect(find.text('Aceptar alerta'), findsOneWidget);
+    expect(deps.apertura.alertaId, isNull);
+    expect(
+      router.routerDelegate.currentConfiguration.last.matchedLocation,
+      AppRoutes.guardAlertDetail('alt-102'),
+    );
+
+    // "Atrás" vuelve al listado, no al login.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    expect(deps.alarma.activa, isTrue);
-    expect(deps.apertura.alertaId, isNull);
-    expect(find.text('Aceptar alerta'), findsNothing);
-
-    await deps.alarma.verAlerta();
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-
-    expect(find.text('Aceptar alerta'), findsOneWidget);
-    expect(deps.alarma.activa, isFalse);
+    expect(find.text('Alertas cercanas'), findsWidgets);
+    expect(router.routerDelegate.currentConfiguration.last.matchedLocation, AppRoutes.guardAlerts);
   });
 }
