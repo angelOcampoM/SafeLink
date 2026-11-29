@@ -51,6 +51,7 @@ class ListadoAlertasViewModel extends ViewModel {
   EstadoAvisos? avisos;
 
   bool get mostrarAvisoPermisos => avisos?.faltaAlgo ?? false;
+  bool get faltaNotificaciones => avisos?.faltaNotificaciones ?? false;
   bool get faltaPantallaCompleta => avisos?.faltaPantallaCompleta ?? false;
   bool get mostrarAvisoBateria => avisos?.faltaBateria ?? false;
 
@@ -136,9 +137,12 @@ class ListadoAlertasViewModel extends ViewModel {
     notifyListeners();
   }
 
-  /// Abre los ajustes de pantalla completa si es lo que falta; si no, los de notificaciones.
+  /// Las notificaciones van primero (UI-03). La pantalla completa solo cuando las
+  /// notificaciones ya están y lo que falta es la pantalla completa.
   Future<void> abrirAjustesAvisos() async {
-    if (faltaPantallaCompleta) {
+    if (faltaNotificaciones) {
+      await _notificaciones.abrirAjustesNotificaciones();
+    } else if (faltaPantallaCompleta) {
       await _notificaciones.abrirAjustesPantallaCompleta();
     } else {
       await _notificaciones.abrirAjustesNotificaciones();

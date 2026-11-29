@@ -43,6 +43,8 @@ class EstadoAvisos {
   bool get faltaAlgo =>
       notificaciones == PermisoAviso.denegado || pantallaCompleta == PermisoAviso.denegado;
 
+  bool get faltaNotificaciones => notificaciones == PermisoAviso.denegado;
+
   bool get faltaPantallaCompleta => pantallaCompleta == PermisoAviso.denegado;
 
   bool get faltaBateria => bateria == PermisoAviso.denegado;
