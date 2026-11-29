@@ -166,12 +166,14 @@ void main() {
     expect(t.notificaciones.mostradas, hasLength(1));
   });
 
-  testWidgets('8: al cerrar sesión se retiran todas y se limpia todo', (tester) async {
-    final t = armar();
+  testWidgets('8 y 18c: al cerrar sesión con la alarma activa se suelta y se retira todo', (tester) async {
+    final t = armar(pantalla: PantallaBloqueoSimulada(bloqueada: true));
     await dejarListo(tester);
     await t.coordinador.iniciar();
-    t.abiertos.marcar(id);
-    t.apertura.guardar(id);
+    t.notificaciones.tocar(id);
+    await tester.pump();
+    await tester.pump();
+    expect(t.alarma.activa, isTrue);
 
     await t.sesion.cerrarSesion();
     await tester.pump();
@@ -179,6 +181,7 @@ void main() {
     expect(t.notificaciones.retiradasTodas, 1);
     expect(t.apertura.alertaId, isNull);
     expect(t.abiertos.ids, isEmpty);
+    expect(t.alarma.activa, isFalse);
     expect(t.pantalla.llamadas, contains('soltarSobreBloqueo'));
   });
 
