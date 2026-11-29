@@ -17,14 +17,45 @@ class BarraTurno extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const SlChip(label: 'En turno', color: AppColors.success, icon: Icons.circle),
-        AppSpacing.gapXs,
-        Text('${guardia.perfil.inicioTurno} – ${guardia.perfil.finTurno}', style: context.text.bodySmall),
-        const Spacer(),
-        Text('Radio ${Fmt.distance(guardia.perfil.radioCoberturaMetros!)}', style: context.text.bodySmall),
-      ],
+    final horario = '${guardia.perfil.inicioTurno} – ${guardia.perfil.finTurno}';
+    final radio = 'Radio ${Fmt.distance(guardia.perfil.radioCoberturaMetros!)}';
+    final estilo = context.text.bodySmall;
+    const chip = SlChip(label: 'En turno', color: AppColors.success, icon: Icons.circle);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Ancho del chip: relleno, borde de 1 dp, ícono de 14, separación y texto (como lo dibuja SlChip).
+        final anchoChip = AppSpacing.sm * 2 +
+            2 +
+            14 +
+            AppSpacing.xxs +
+            anchoDeTexto(context, 'En turno', context.text.labelMedium);
+        final minimo = anchoChip +
+            AppSpacing.xs +
+            anchoDeTexto(context, horario, estilo) +
+            anchoDeTexto(context, radio, estilo);
+        if (minimo <= constraints.maxWidth) {
+          return Row(
+            children: [
+              chip,
+              AppSpacing.gapXs,
+              Text(horario, style: estilo),
+              const Spacer(),
+              Text(radio, style: estilo),
+            ],
+          );
+        }
+        // No caben en una fila: los tres van apilados.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            chip,
+            AppSpacing.gapXs,
+            Text(horario, style: estilo),
+            AppSpacing.gapXs,
+            Text(radio, style: estilo),
+          ],
+        );
+      },
     );
   }
 }

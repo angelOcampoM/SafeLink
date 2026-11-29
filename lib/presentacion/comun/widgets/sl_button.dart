@@ -60,6 +60,8 @@ class SlButton extends StatelessWidget {
     final fg = switch (variant) {
       SlButtonVariant.secondary => AppColors.textPrimary,
       SlButtonVariant.ghost => AppColors.info,
+      // Blanco sobre el verde da 2.28:1; el fondo oscuro da 7.83:1.
+      SlButtonVariant.success => AppColors.background,
       _ => AppColors.onAccent,
     };
 
@@ -96,7 +98,7 @@ class SlButton extends StatelessWidget {
   Color get _solidColor => switch (variant) {
         SlButtonVariant.success => AppColors.success,
         SlButtonVariant.emergency => AppColors.emergency,
-        SlButtonVariant.danger => AppColors.danger,
+        SlButtonVariant.danger => AppColors.emergency,
         _ => AppColors.info,
       };
 }
