@@ -3,7 +3,7 @@
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
 cubre. **133 casos: 29 de Usuario, 77 de Guardia y 27 de Administrador.**
 
-Estado al 29/11/2026 · rama `fix/calidad-componentes-compartidos` · **698 pruebas pasan**,
+Estado al 29/11/2026 · rama `fix/calidad-componentes-compartidos` · **699 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -241,11 +241,11 @@ Decisión del dueño del 29/11/2026. El criterio es un **piso de 3:1** para todo
 
 **`textContrastGuideline` ya no es compuerta.** Lo reemplaza la prueba de piso. Las otras dos guías de la matriz (`androidTapTargetGuideline`, `labeledTapTargetGuideline`) siguen igual.
 
-La prueba es `test/interfaz/contraste_piso_3_1_test.dart`. Monta los estados de la matriz de calidad (14), los botones de `SlButton` en todas sus variantes y estados, y las pantallas de usuario (8), guardia y administrador. Mide 734 textos e íconos, ninguno sin fondo determinable. Con `CONTRASTE_INFORME=<ruta>` escribe el resumen, la lista de 3:1 a 4.5:1 y la lista de exentos.
+La prueba es `test/interfaz/contraste_piso_3_1_test.dart`. Monta los estados de la matriz de calidad (14), los botones de `SlButton` en todas sus variantes y estados, y las pantallas de usuario (8), guardia y administrador. Mide 749 textos e íconos. Los fondos con degradado se miden contra cada color del degradado y cuenta el peor caso. Un fondo que no se puede determinar, o un texto sin color, hace fallar la prueba (hoy hay 0). También monta el inicio del usuario con los permisos ya vistos, para medir el botón SOS ("ALERTA", "ENVIAR AYUDA" y su ícono, blanco sobre el extremo `#EF4444` del degradado, 3.76:1). Con `CONTRASTE_INFORME=<ruta>` escribe el resumen, la lista de 3:1 a 4.5:1 y la lista de exentos.
 
 Cambios de color de esta rama: el fondo de `SlButton` `danger` pasa de `#F87171` a `AppColors.emergency` (`#EF4444`, blanco encima 3.76:1) y el texto de `SlButton` `success` pasa a `AppColors.background` (7.83:1, antes 2.28:1).
 
-Elementos aceptados entre 3:1 y 4.5:1 (76 elementos en 16 pares de color). Contraste medido, color del elemento sobre el fondo:
+Elementos aceptados entre 3:1 y 4.5:1 (79 elementos en 16 pares de color). Contraste medido, color del elemento sobre el fondo:
 
 | Contraste | Color / fondo | Elementos (pantalla) |
 |---|---|---|
@@ -257,7 +257,7 @@ Elementos aceptados entre 3:1 y 4.5:1 (76 elementos en 16 pares de color). Contr
 | 3.61 | `#3B82F6` / `#2B3038` | "849 m" (alertas del guardia) |
 | 3.68 | `#FFFFFF` / `#3B82F6` | texto e ícono de los botones `primary` (login, registro, guardar, aceptar alerta, ver detalle, volver, continuar, nuevo guardia) |
 | 3.75 | `#64748B` / `#0F172A` | "Mapa simulado", "Buscar por nombre", "Mínimo 8 caracteres y un número", ayuda del texto de resolución |
-| 3.76 | `#FFFFFF` / `#EF4444` | botones `emergency` y `danger`, y el texto e ícono de `VistaAlarmaBloqueo` |
+| 3.76 | `#FFFFFF` / `#EF4444` | botones `emergency` y `danger`, el texto e ícono de `VistaAlarmaBloqueo` y el botón SOS de inicio (texto "ALERTA", "ENVIAR AYUDA" e ícono, peor caso del degradado) |
 | 3.78 | `#3B82F6` / `#312B25` | "Abrir ajustes" (aviso del listado) |
 | 3.79 | `#3B82F6` / `#2B2B3C` | "350 m" (alertas del guardia) |
 | 3.98 | `#3B82F6` / `#1E293B` | distancias ("850 m", "1.5 km", "3.3 km", "11.4 km"), "Crear cuenta" y 7 íconos de tarjetas |
