@@ -55,31 +55,3 @@ class SinRecibirAlertasView extends StatelessWidget {
     );
   }
 }
-
-/// Lista de alertas disponibles en el orden recibido, con un contador arriba ("3 de 4 alertas").
-class ListaAlertasDisponibles extends StatelessWidget {
-  const ListaAlertasDisponibles({super.key, required this.alertas, required this.contador, required this.ahora, required this.onAbrir});
-  final List<AlertaPriorizada> alertas;
-  final String contador;
-  final DateTime ahora;
-  final ValueChanged<String> onAbrir;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: AppSpacing.screen,
-      itemCount: alertas.length + 1,
-      separatorBuilder: (_, __) => AppSpacing.gapSm,
-      itemBuilder: (_, i) => i == 0
-          ? Text(contador, style: context.text.bodySmall)
-          : AlertCard(
-              alert: alertas[i - 1].alerta,
-              now: ahora,
-              distanceMeters: alertas[i - 1].distanciaMetros,
-              showStatus: false,
-              onTap: () => onAbrir(alertas[i - 1].alerta.id),
-            ),
-    );
-  }
-}
