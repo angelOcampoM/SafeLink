@@ -182,7 +182,7 @@ Ola 3 (requiere cuentas externas o permisos especiales)
 | ID | Pregunta | Opciones | Recomendación |
 |---|---|---|---|
 | DA-1 | ¿El modo demo se apaga solo con `API_URL`, o con una bandera propia (`--dart-define=DEMO=false`)? | Automático / bandera | **Automático** (CR-F01). Con la API real los botones "Simular" mandan datos falsos al servidor, así que no tiene sentido dejarlos. |
-| DA-2 | ¿Mapa real dentro de la app? | `google_maps_flutter` (API key de Google Cloud) / `flutter_map` + OpenStreetMap (sin llave, con política de uso de tiles) / dejar el dibujo + CR-F04 | **Dejar el dibujo + CR-F04** para el prototipo. El criterio de G-06 de "abrir en app externa" se cumple sin cuentas. |
+| DA-2 | ¿Mapa real dentro de la app? | `google_maps_flutter` (API key de Google Cloud) / `flutter_map` + OpenStreetMap (sin llave, con política de uso de tiles) / dejar el dibujo + CR-F04 | **Reemplazada por D58**: mapa real con teselas configurables (`docs/DECISIONES.md`). DA-2 queda como antecedente. |
 | DA-3 | ¿Push con Firebase? | Sí (crear proyecto) / No en el prototipo | Lo decide el equipo: crear el proyecto va contra la regla de no abrir cuentas externas sin acuerdo. Sin push, el guardia solo recibe alertas con la app abierta (SSE). |
 | DA-4 | ¿Ubicación en segundo plano para el usuario? | Sí / No en el prototipo | **No en el prototipo.** Agrega un permiso sensible y la demo se hace con la app abierta. |
 | DA-5 | ¿`grd-1` de turno las 24 h en la semilla del backend? | Sí / Dejar la ventana relativa | **Sí.** Iguala la semilla del front y evita que la demo dependa de la hora. |
