@@ -1,9 +1,9 @@
 # SafeLink — Plan de pruebas
 
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
-cubre. **120 casos: 29 de Usuario, 64 de Guardia y 27 de Administrador.**
+cubre. **124 casos: 29 de Usuario, 68 de Guardia y 27 de Administrador.**
 
-Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **640 pruebas pasan**,
+Estado al 28/11/2026 · rama `fix/LOGIC-02-menores` · **644 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -49,7 +49,7 @@ Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **640 pruebas pasan**,
 
 ---
 
-## Guardia de respuesta — 64 casos · 53 cubiertos · 11 📱
+## Guardia de respuesta — 68 casos · 57 cubiertos · 11 📱
 
 | Historia | Qué comprueba | Tipo | | Prueba |
 |---|---|---|---|---|
@@ -81,6 +81,10 @@ Estado al 28/11/2026 · rama `feat/UI-01-mapa` · **640 pruebas pasan**,
 | G-02 | El arranque no espera más de 3 s a los avisos | Unitaria | ✅ | `coordinador_avisos_test` |
 | G-02 | Ningún frame de otra pantalla sobre el bloqueo | Interfaz | 📱 | P-16 |
 | G-02 | `flutter build apk --release` con AGP 9.1.1 | Integración | 📱 | P-15 |
+| G-02 | Cerrar sesión retira solo los avisos del canal de G-02, no otras notificaciones | Unitaria | ✅ | `notificaciones_alerta_locales_test` |
+| G-02 | Dos activaciones antes del frame conservan la ventana sobre el bloqueo | Unitaria | ✅ | `alarma_bloqueo_test` |
+| G-02 | El aviso de primer plano usa el tope de `minutosAceptacion` de la app | Unitaria | ✅ | `notificaciones_alerta_locales_test` |
+| G-02 | Antes de Android 14 el estado de pantalla completa es `noAplica` | Unitaria | ✅ | `pantalla_bloqueo_test` |
 | G-03 | Función de ordenamiento de alertas | Unitaria | ✅ | `regla_prioridad_test` |
 | G-03 | Información e indicadores de cada tarjeta | Interfaz | ✅ | `g03_filtros_listado_test`, `ds_componentes_test` |
 | G-03 | Estado vacío del listado | Interfaz | ✅ | `g03_recarga_guardia_test` |
@@ -189,7 +193,7 @@ prueba automática podía ver, porque viven en la frontera con el sistema operat
 
 ## Backend, tarjeta BE-04 (despacho de alertas al guardia)
 
-Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 120 casos del front. Ninguna de estas pruebas toca FCM real (D43).
+Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 124 casos del front. Ninguna de estas pruebas toca FCM real (D43).
 
 | Historia | Qué comprueba | Tipo | Prueba |
 |---|---|---|---|
