@@ -192,24 +192,20 @@ final _casos = <String, _Montar>{
 };
 
 /// En `flutter test` todo el texto sale en Ahem (cada letra mide 1 em), casi el doble de ancho que
-/// una fuente real: los desbordes salen inflados. Se carga Roboto del SDK (Inter, la fuente de la
-/// app, es un poco más ancha) para que las medidas se acerquen a las del teléfono.
+/// una fuente real: los desbordes salen inflados. Se carga Roboto, versionada en `test/fixtures/fonts/`
+/// (Inter, la fuente de la app, es un poco más ancha), para que las medidas se acerquen a las del teléfono
+/// y sean las mismas en cualquier máquina y en el CI.
 ///
 /// Si no se puede cargar, la matriz falla: medir con Ahem daría desbordes que no existen en el teléfono
 /// y ocultaría otros que sí.
 Future<void> _cargarRoboto() async {
   const mensaje = 'no se pudo cargar Roboto; la matriz no se mide con Ahem';
-  final raiz = Platform.environment['FLUTTER_ROOT'];
-  if (raiz == null || raiz.isEmpty) {
-    printOnFailure('Causa: la variable de entorno FLUTTER_ROOT no está definida.');
-    fail(mensaje);
-  }
-  final carpeta = '$raiz/bin/cache/artifacts/material_fonts';
+  const carpeta = 'test/fixtures/fonts';
   final cargador = FontLoader('Roboto');
   for (final archivo in ['roboto-regular.ttf', 'roboto-medium.ttf', 'roboto-bold.ttf']) {
     final f = File('$carpeta/$archivo');
     if (!f.existsSync()) {
-      printOnFailure('Causa: no existe ${f.path}');
+      printOnFailure('Causa: no existe ${f.absolute.path}');
       fail(mensaje);
     }
     cargador.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
