@@ -206,7 +206,7 @@ prueba automática podía ver, porque viven en la frontera con el sistema operat
 
 ## Backend, tarjeta BE-04 (despacho de alertas al guardia)
 
-Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 133 casos del front. Ninguna de estas pruebas toca FCM real (D43).
+Casos del backend que cubren, del lado del servidor, las historias G-02, G-03, G-05 (HU-11, HU-12 y HU-24 del issue #54, D33) y las de soporte G-04, G-06 y G-07. Se ejecutan con `npm test` desde `backend/` (Vitest). Las pruebas de integración usan Postgres real (`safelink_test`; ver `backend/README.md`); las unitarias no necesitan base. Rutas de archivo relativas a `backend/tests/`. Este bloque no cuenta en los 136 casos del front. Ninguna de estas pruebas toca FCM real (D43).
 
 | Historia | Qué comprueba | Tipo | Prueba |
 |---|---|---|---|
@@ -282,6 +282,7 @@ Lo que queda abierto después de G-02, G-04 y G-06. Ningún punto bloquea la ent
 5. **Sin tokens de alto para el mapa y la foto en `AppSizes`.** Archivos: `lib/presentacion/comun/tema/app_spacing.dart` l.44 (`AppSizes`), y las constantes locales `_altoMapaRuta` (`navegacion_guardia.dart` l.16) y `_altoMedio` (`detalle_guardia.dart` l.15). No se crearon porque la tarea no admite tokens nuevos. Haría falta agregar los tokens a `AppSizes` y reemplazar las dos constantes.
 6. **Contraste entre 3:1 y 4.5:1.** Se acepta como pasa. Los 80 elementos, con su contraste medido, están en la sección "Piso de contraste 3:1 en texto e íconos". Subirlos a 4.5:1 exigiría cambiar colores de la paleta, que no se tocó.
 7. **La medición no usa Inter.** La matriz carga Roboto, más angosta que Inter, desde `test/fixtures/fonts/` (`roboto-regular.ttf`, `roboto-medium.ttf`, `roboto-bold.ttf` y `roboto_license.txt`, copiados del SDK de Flutter 3.47.4). Las fuentes de prueba están versionadas en el repositorio, así que la matriz da las mismas medidas en cualquier máquina y en el CI. Si falta alguna, la matriz falla con "no se pudo cargar Roboto; la matriz no se mide con Ahem". Solo la prueba de piso usa la fuente de prueba por defecto (`AppTypography.useSystemFontForTests`). En todos los casos un desborde en un teléfono real puede diferir unos píxeles. Haría falta cargar Inter en las pruebas o confirmar en un dispositivo físico.
+8. **Medidor de ancho de texto duplicado.** Archivos: `lib/presentacion/guardia/detalle_alerta_page.dart` y `lib/presentacion/guardia/widgets/navegacion_guardia.dart` tienen cada uno su propia copia del medidor, en lugar de usar `anchoDeTexto` de `lib/presentacion/comun/widgets/layout_widgets.dart`. No se unificaron para no cambiar medidas ya verificadas. Haría falta reemplazar las dos copias por `anchoDeTexto` y volver a correr la matriz.
 
 ## Historial de decisiones
 
