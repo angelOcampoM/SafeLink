@@ -1,9 +1,9 @@
 # SafeLink — Plan de pruebas
 
 Cada caso del esquema de pruebas del equipo, con la prueba automatizada que lo
-cubre. **133 casos: 29 de Usuario, 77 de Guardia y 27 de Administrador.**
+cubre. **136 casos: 29 de Usuario, 80 de Guardia y 27 de Administrador.**
 
-Estado al 29/11/2026 · rama `fix/calidad-componentes-compartidos` · **699 pruebas pasan**,
+Estado al 29/11/2026 · rama `fix/calidad-ui-G02-G04-G06` · **956 pruebas pasan**,
 `flutter analyze` sin incidencias.
 
 | | Significado |
@@ -49,7 +49,7 @@ Estado al 29/11/2026 · rama `fix/calidad-componentes-compartidos` · **699 prue
 
 ---
 
-## Guardia de respuesta — 77 casos · 65 cubiertos · 12 📱
+## Guardia de respuesta — 80 casos · 68 cubiertos · 12 📱
 
 | Historia | Qué comprueba | Tipo | | Prueba |
 |---|---|---|---|---|
@@ -130,6 +130,9 @@ Estado al 29/11/2026 · rama `fix/calidad-componentes-compartidos` · **699 prue
 | G-07 | Validación de la geocerca | Unitaria | ✅ | `regla_geocerca_test` |
 | G-07 | Estado del botón "Llegué" | Interfaz | ✅ | `guardia_detalle_navegacion_test` |
 | G-07 | Registro de la llegada | Integración | ✅ | `guardia_detalle_navegacion_test`, `navegacion_view_model_test` |
+| G-02 | Vista de bloqueo sin desbordes y con objetivos táctiles de 48 dp con etiqueta en 6 tamaños y 3 escalas de texto. Su piso de contraste de 3:1 se mide solo en `contraste_piso_3_1_test`, a 360x800 con escala 1.0 | Interfaz | ✅ | `calidad_g02_g04_g06_test` (18 de 18), `contraste_piso_3_1_test` |
+| G-04 / G-06 | Tarjeta de distancia, estado de espera, pantalla de ruta y botón "Llegué" sin desbordes y con objetivos táctiles de 48 dp con etiqueta en 6 tamaños y 3 escalas. La matriz mide además el piso de 3:1 del texto dentro de tarjetas; el del botón "Llegué" se mide solo en `contraste_piso_3_1_test`, a 360x800 con escala 1.0 | Interfaz | ✅ | `calidad_g02_g04_g06_test` (90 de 90), `contraste_piso_3_1_test` |
+| G-02 / G-04 / G-06 | Vistas de final, detalle, ruta y banners del listado en 6 tamaños y 3 escalas | Interfaz | ✅ | `calidad_g02_g04_g06_test` (144 de 144) |
 
 ---
 
@@ -241,11 +244,11 @@ Decisión del dueño del 29/11/2026. El criterio es un **piso de 3:1** para todo
 
 **`textContrastGuideline` ya no es compuerta.** Lo reemplaza la prueba de piso. Las otras dos guías de la matriz (`androidTapTargetGuideline`, `labeledTapTargetGuideline`) siguen igual.
 
-La prueba es `test/interfaz/contraste_piso_3_1_test.dart`. Monta los estados de la matriz de calidad (14), los botones de `SlButton` en todas sus variantes y estados, y las pantallas de usuario (8), guardia y administrador. Mide 749 textos e íconos. Los fondos con degradado se miden contra cada color del degradado y cuenta el peor caso. Un fondo que no se puede determinar, o un texto sin color, hace fallar la prueba (hoy hay 0). También monta el inicio del usuario con los permisos ya vistos, para medir el botón SOS ("ALERTA", "ENVIAR AYUDA" y su ícono, blanco sobre el extremo `#EF4444` del degradado, 3.76:1). Con `CONTRASTE_INFORME=<ruta>` escribe el resumen, la lista de 3:1 a 4.5:1 y la lista de exentos.
+La prueba es `test/interfaz/contraste_piso_3_1_test.dart`. Monta los estados de la matriz de calidad (14), los botones de `SlButton` en todas sus variantes y estados, y las pantallas de usuario (8), guardia y administrador. Mide 775 textos e íconos. Los fondos con degradado se miden contra cada color del degradado y cuenta el peor caso. Un fondo que no se puede determinar, o un texto sin color, hace fallar la prueba (hoy hay 0). También monta el inicio del usuario con los permisos ya vistos, para medir el botón SOS ("ALERTA", "ENVIAR AYUDA" y su ícono, blanco sobre el extremo `#EF4444` del degradado, 3.76:1). Con `CONTRASTE_INFORME=<ruta>` escribe el resumen, la lista de 3:1 a 4.5:1 y la lista de exentos. Las fuentes de prueba de la matriz están versionadas en `test/fixtures/fonts/`; el contraste no depende de la fuente.
 
 Cambios de color de esta rama: el fondo de `SlButton` `danger` pasa de `#F87171` a `AppColors.emergency` (`#EF4444`, blanco encima 3.76:1) y el texto de `SlButton` `success` pasa a `AppColors.background` (7.83:1, antes 2.28:1).
 
-Elementos aceptados entre 3:1 y 4.5:1 (79 elementos en 16 pares de color). Contraste medido, color del elemento sobre el fondo:
+Elementos aceptados entre 3:1 y 4.5:1 (80 elementos en 16 pares de color). Contraste medido, color del elemento sobre el fondo:
 
 | Contraste | Color / fondo | Elementos (pantalla) |
 |---|---|---|
@@ -260,13 +263,25 @@ Elementos aceptados entre 3:1 y 4.5:1 (79 elementos en 16 pares de color). Contr
 | 3.76 | `#FFFFFF` / `#EF4444` | botones `emergency` y `danger`, el texto e ícono de `VistaAlarmaBloqueo` y el botón SOS de inicio (texto "ALERTA", "ENVIAR AYUDA" e ícono, peor caso del degradado) |
 | 3.78 | `#3B82F6` / `#312B25` | "Abrir ajustes" (aviso del listado) |
 | 3.79 | `#3B82F6` / `#2B2B3C` | "350 m" (alertas del guardia) |
-| 3.98 | `#3B82F6` / `#1E293B` | distancias ("850 m", "1.5 km", "3.3 km", "11.4 km"), "Crear cuenta" y 7 íconos de tarjetas |
+| 3.98 | `#3B82F6` / `#1E293B` | distancias ("849 m", "850 m", "1.5 km", "3.3 km", "11.4 km"), "Crear cuenta" y 7 íconos de tarjetas (el "849 m" es del detalle de alerta, `DetalleAlertaPage` V3) |
 | 4.02 | `#3B82F6` / `#162749` | "Abrir ajustes", "Ahorro de batería activo" y 3 íconos (avisos y espera de confirmación) |
 | 4.19 | `#94A3B8` / `#3A3D4E` | "Toque" y su ícono (alertas del guardia) |
 | 4.39 | `#94A3B8` / `#303B4E` | "Toque" y su ícono (historial), "Fuera de turno" |
 | 4.49 | `#22C55E` / `#2A463E` | "Atendida" y su ícono (historial del guardia) |
 
 Exentos en las pantallas montadas: "Llegué, faltan 11.3 km" deshabilitado (`NavegacionPage` en camino), "Resuelta", "Incidencia del servicio" y "Falsa alarma" deshabilitados (detalle de escalada, `detalle_escalada_page.dart:128-147`) y las seis variantes de `SlButton` deshabilitadas o cargando.
+
+## Deuda conocida de calidad
+
+Lo que queda abierto después de G-02, G-04 y G-06. Ningún punto bloquea la entrega.
+
+1. **`MetricTile` se desborda en el panel del administrador.** Archivo: `lib/presentacion/admin/panel_page.dart` l.199-210 (la cuadrícula) y `MetricTile` en `lib/presentacion/comun/widgets/layout_widgets.dart` l.258 en adelante, a 360x800 con escala 1.0. No se corrigió: ya estaba igual en develop `1347c69` y queda fuera de G-02, G-04 y G-06. Haría falta ajustar `childAspectRatio` o dejar que la tarjeta crezca con el texto, en una tarea aparte del panel.
+2. **M10: mapas de alto fijo en horizontal.** Archivos: `lib/presentacion/guardia/widgets/navegacion_guardia.dart` l.16 (300 px) y `lib/presentacion/guardia/widgets/detalle_guardia.dart` l.15 (200 px). En horizontal 568x320 el mapa llena el viewport. No hay arreglo posible con los tokens y componentes que existen. Haría falta un alto de mapa que dependa del viewport (token nuevo o componente nuevo), decisión de diseño.
+3. **`BarraTurno` copia medidas internas de `SlChip`.** Archivo: `lib/presentacion/guardia/widgets/turno_guardia.dart` l.27-31: el ancho del chip suma `2` (borde) y `14` (ícono) tomados de `SlChip`. `lib/presentacion/guardia/detalle_alerta_page.dart` l.136 (`_EncabezadoUsuario`) copia las mismas medidas (el `2` y el `14`). Si `SlChip` cambia, la barra se descuadra sin que ningún error lo avise. No se corrigió porque `SlChip` no expone su ancho y tocarlo amplía el alcance. Haría falta que `SlChip` publique esas medidas o un cálculo de ancho propio, y usarlo en `BarraTurno`.
+4. **`SlButton` `danger` y `emergency` ya no se distinguen.** Archivo: `lib/presentacion/comun/widgets/sl_button.dart` l.100-101: las dos variantes usan `AppColors.emergency` de fondo (decisión del 29/11/2026 para llegar al piso de 3:1 con texto blanco, 3.76:1). No se separaron porque no hay otro rojo con 3:1 sobre blanco dentro de los tokens. Haría falta un token nuevo de rojo con contraste suficiente, o dejar de usar el rojo para una de las dos variantes.
+5. **Sin tokens de alto para el mapa y la foto en `AppSizes`.** Archivos: `lib/presentacion/comun/tema/app_spacing.dart` l.44 (`AppSizes`), y las constantes locales `_altoMapaRuta` (`navegacion_guardia.dart` l.16) y `_altoMedio` (`detalle_guardia.dart` l.15). No se crearon porque la tarea no admite tokens nuevos. Haría falta agregar los tokens a `AppSizes` y reemplazar las dos constantes.
+6. **Contraste entre 3:1 y 4.5:1.** Se acepta como pasa. Los 80 elementos, con su contraste medido, están en la sección "Piso de contraste 3:1 en texto e íconos". Subirlos a 4.5:1 exigiría cambiar colores de la paleta, que no se tocó.
+7. **La medición no usa Inter.** La matriz carga Roboto, más angosta que Inter, desde `test/fixtures/fonts/` (`roboto-regular.ttf`, `roboto-medium.ttf`, `roboto-bold.ttf` y `roboto_license.txt`, copiados del SDK de Flutter 3.47.4). Las fuentes de prueba están versionadas en el repositorio, así que la matriz da las mismas medidas en cualquier máquina y en el CI. Si falta alguna, la matriz falla con "no se pudo cargar Roboto; la matriz no se mide con Ahem". Solo la prueba de piso usa la fuente de prueba por defecto (`AppTypography.useSystemFontForTests`). En todos los casos un desborde en un teléfono real puede diferir unos píxeles. Haría falta cargar Inter en las pruebas o confirmar en un dispositivo físico.
 
 ## Historial de decisiones
 

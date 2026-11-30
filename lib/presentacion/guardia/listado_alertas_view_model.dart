@@ -200,18 +200,21 @@ class ListadoAlertasViewModel extends ViewModel {
   }
 
   /// "Ver" del banner: abre la alerta, retira su notificación y evita el duplicado.
-  Future<void> abrirEntrante() async {
+  ///
+  /// Devuelve `true` solo la primera vez: un segundo toque ya encuentra `entrante` vacío.
+  Future<bool> abrirEntrante() async {
     final e = entrante;
-    if (e == null) return;
+    if (e == null) return false;
     final id = e.alerta.id;
+    entrante = null;
+    _abiertos.marcar(id);
+    notifyListeners();
     try {
       await _notificaciones.retirar(id);
     } on Object {
       // Si el plugin falla, la alerta se abre igual.
     }
-    _abiertos.marcar(id);
-    entrante = null;
-    notifyListeners();
+    return true;
   }
 
   Future<void> cerrarSesion() => _sesion.cerrarSesion();

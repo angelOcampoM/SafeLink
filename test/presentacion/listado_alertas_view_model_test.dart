@@ -131,6 +131,30 @@ void main() {
       await repo.cerrar();
     });
 
+    test('L1: el doble toque en Ver abre el aviso una sola vez', () async {
+      final repo = _RepoLista();
+      final notificaciones = _NotificacionesConRetiroPendiente();
+      final abiertos = RegistroAvisosAbiertos();
+      final vm = crear(repo, notificaciones: notificaciones, abiertos: abiertos);
+      await vm.iniciar();
+      repo.emitir([]);
+      await Future<void>.delayed(Duration.zero);
+      repo.emitir(['alt-1']);
+      await Future<void>.delayed(Duration.zero);
+
+      final primera = vm.abrirEntrante();
+      final segunda = vm.abrirEntrante();
+      notificaciones.retiro.complete();
+
+      expect(notificaciones.retiradas, ['alt-1']);
+      expect(await primera, isTrue);
+      expect(await segunda, isFalse);
+      expect(abiertos.fueAbierta('alt-1'), isTrue);
+      expect(vm.entrante, isNull);
+      vm.dispose();
+      await repo.cerrar();
+    });
+
     test('12c: descartarEntrante no retira la notificación', () async {
       final repo = _RepoLista();
       final notificaciones = NotificacionesAlertaSimuladas(estadoActual: concedido);
@@ -321,6 +345,26 @@ class _RepoLista extends AlertaGuardiaEspia {
 
   @override
   Stream<List<AlertaPriorizada>> escucharAlertasDisponibles() => _control.stream;
+}
+
+/// Doble de pruebas: el retiro queda pendiente hasta que la prueba lo libera.
+class _NotificacionesConRetiroPendiente extends NotificacionesAlertaSimuladas {
+  _NotificacionesConRetiroPendiente()
+      : super(
+          estadoActual: const EstadoAvisos(
+            notificaciones: PermisoAviso.concedido,
+            pantallaCompleta: PermisoAviso.concedido,
+            bateria: PermisoAviso.concedido,
+          ),
+        );
+
+  final retiro = Completer<void>();
+
+  @override
+  Future<void> retirar(String alertaId) async {
+    retiradas.add(alertaId);
+    await retiro.future;
+  }
 }
 
 Alerta _alerta(String id) => Alerta(

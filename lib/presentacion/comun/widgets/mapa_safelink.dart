@@ -26,6 +26,9 @@ const _zoomCalle = 16.0;
 /// Mismo texto que usa UI-02 en el detalle cuando faltan coordenadas del usuario.
 const _textoUbicacionNoDisponible = 'Ubicación no disponible';
 
+/// Aviso cuando el proveedor de teselas no responde (el mapa queda sin fondo).
+const _textoTeselasNoCargadas = 'No se pudieron cargar las teselas del mapa';
+
 /// Mapa de SafeLink: en modo teselas usa [FlutterMap] con seguimiento de cámara;
 /// en modo simulado delega a [MapPlaceholder] con la composición existente.
 class MapaSafeLink extends StatefulWidget {
@@ -63,6 +66,14 @@ class _MapaSafeLinkState extends State<MapaSafeLink> {
   MapController? _controladorPropio;
   bool _siguiendo = true;
   bool _mapaListo = false;
+
+  /// Se activa con el primer error de teselas; los siguientes no recompilan.
+  bool _teselasFallaron = false;
+
+  void _alFallarTesela() {
+    if (_teselasFallaron || !mounted) return;
+    setState(() => _teselasFallaron = true);
+  }
 
   MapController get _controlador => widget.controlador ?? (_controladorPropio ??= MapController());
 
@@ -258,7 +269,7 @@ class _MapaSafeLinkState extends State<MapaSafeLink> {
                 TileLayer(
                   urlTemplate: config.urlTeselas,
                   userAgentPackageName: config.agenteUsuario,
-                  errorTileCallback: (_, __, ___) {},
+                  errorTileCallback: (_, __, ___) => _alFallarTesela(),
                 ),
                 if (usuario != null && radio != null && radio > 0)
                   CircleLayer(
@@ -317,6 +328,16 @@ class _MapaSafeLinkState extends State<MapaSafeLink> {
                 ),
               ],
             ),
+            if (_teselasFallaron)
+              const Positioned(
+                top: AppSpacing.xs,
+                left: AppSpacing.xs,
+                right: AppSpacing.xs,
+                child: SlBanner(
+                  type: SlBannerType.info,
+                  message: _textoTeselasNoCargadas,
+                ),
+              ),
             if (esLineaRecta)
               Positioned(
                 left: AppSpacing.xs,

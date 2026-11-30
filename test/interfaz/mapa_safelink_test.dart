@@ -1,6 +1,7 @@
 // Pruebas de interfaz de UI-01: MapaSafeLink en modo teselas y modo simulado,
 // cono de rumbo, ruta (línea recta vs calles), ubicación faltante, alturas y
 // seguimiento de cámara con botón "Centrar".
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -265,4 +266,66 @@ void main() {
     expect(controlador.camera.center, isNot(equals(centroRecentrado)));
     expect(find.text('Centrar'), findsNothing);
   });
+
+  testWidgets('L2: sin error de teselas no aparece el banner', (tester) async {
+    await tester.pumpWidget(
+      _envolver(MapaSafeLink(escena: _escena(), alto: 200)),
+    );
+    await tester.pump();
+
+    expect(find.text(_textoTeselas), findsNothing);
+  });
+
+  testWidgets('L2: al fallar una tesela aparece el banner', (tester) async {
+    await tester.pumpWidget(
+      _envolver(
+        MapaSafeLink(escena: _escena(), alto: 200),
+        config: _configTeselas,
+      ),
+    );
+    await tester.pump();
+
+    await _dispararErrorDeTesela(tester);
+
+    expect(find.text(_textoTeselas), findsOneWidget);
+    expect(find.byType(SlBanner), findsOneWidget);
+  });
+
+  testWidgets('L2: un segundo error de teselas no duplica el banner ni lanza', (tester) async {
+    await tester.pumpWidget(
+      _envolver(
+        MapaSafeLink(escena: _escena(), alto: 200),
+        config: _configTeselas,
+      ),
+    );
+    await tester.pump();
+
+    await _dispararErrorDeTesela(tester);
+    expect(find.text(_textoTeselas), findsOneWidget);
+
+    await _dispararErrorDeTesela(tester);
+
+    expect(find.text(_textoTeselas), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+/// Texto exacto que muestra el mapa cuando sus teselas no cargan.
+const _textoTeselas = 'No se pudieron cargar las teselas del mapa';
+
+/// Invoca el `errorTileCallback` del TileLayer como lo haría flutter_map.
+Future<void> _dispararErrorDeTesela(WidgetTester tester) async {
+  final capa = tester.widget<TileLayer>(find.byType(TileLayer));
+  final tesela = TileImage(
+    vsync: const TestVSync(),
+    coordinates: const TileCoordinates(0, 0, 0),
+    imageProvider: const NetworkImage('https://teselas.invalid/0/0/0.png'),
+    onLoadComplete: (_) {},
+    onLoadError: (_, __, ___) {},
+    tileDisplay: const TileDisplay.instantaneous(),
+    errorImage: null,
+    cancelLoading: Completer<void>(),
+  );
+  capa.errorTileCallback!(tesela, Exception('sin red'), StackTrace.empty);
+  await tester.pump();
 }
