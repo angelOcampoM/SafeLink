@@ -27,6 +27,8 @@ import 'package:safelink/presentacion/comun/widgets/widgets.dart';
 import 'package:safelink/presentacion/guardia/widgets/widgets_guardia.dart';
 import 'package:safelink/presentacion/sesion/sesion_view_model.dart';
 
+import 'soporte/contraste.dart';
+
 typedef _Montar = Future<void> Function(WidgetTester tester);
 
 Future<void> _bombear(WidgetTester tester) async {
@@ -178,98 +180,8 @@ final _casos = <String, _Montar>{
   'ListadoAlertasPage con avisos (M4, M5)': _montarListadoConAvisos,
 };
 
-const _piso = 3.0;
-const _deseable = 4.5;
-
-/// Pintores internos de Flutter que solo dibujan bordes, divisores o indicadores y no cambian el fondo.
-const _pintoresDeBorde = {'_ShapeBorderPainter', '_DividerPainter', '_IndicatorPainter'};
-
-/// Fondos posibles detrás de un elemento: uno solo, o uno por cada color de un degradado.
-typedef _Fondo =({List<Color> colores, bool indeterminado});
-
-class _Medida {
-  const _Medida(this.pantalla, this.tipo, this.texto, this.razon, this.fg, this.bg);
-  final String pantalla;
-  final String tipo;
-  final String texto;
-  final double razon;
-  final Color fg;
-  final Color bg;
-
-  String get fila => '$pantalla|$tipo|$texto|${razon.toStringAsFixed(2)}|${_hex(fg)}|${_hex(bg)}';
-}
-
-String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
-
-/// Contraste WCAG entre dos colores opacos.
-double _contraste(Color a, Color b) {
-  final x = a.computeLuminance(), y = b.computeLuminance();
-  final claro = x > y ? x : y, oscuro = x > y ? y : x;
-  return (claro + 0.05) / (oscuro + 0.05);
-}
-
-/// Fondo real detrás de [el]: se sube por los ancestros reuniendo las capas de color hasta la primera
-/// opaca y se mezclan de abajo hacia arriba. Un degradado aporta un fondo por cada uno de sus colores
-/// (luego se conserva el peor caso). Un `CustomPaint` con painter, o una decoración con imagen, antes de
-/// esa capa dejan el fondo sin determinar. Devuelve también la opacidad acumulada que se le aplica al texto.
-({_Fondo fondo, double opacidad}) _fondoDe(Element el) {
-  final capas = <List<Color>>[];
-  var opacidad = 1.0;
-  var indeterminado = false;
-  var opaco = false;
-  el.visitAncestorElements((a) {
-    final w = a.widget;
-    List<Color> capa = const [];
-    if (w is Opacity) {
-      opacidad *= w.opacity;
-    } else if (w is FadeTransition) {
-      opacidad *= w.opacity.value;
-    } else if (w is AnimatedOpacity) {
-      opacidad *= w.opacity;
-    } else if (w is Material) {
-      final tema = Theme.of(a);
-      final c = w.color ??
-          switch (w.type) {
-            MaterialType.canvas => tema.canvasColor,
-            MaterialType.card => tema.cardColor,
-            _ => null,
-          };
-      if (c != null) capa = [c];
-    } else if (w is DecoratedBox) {
-      final d = w.decoration;
-      if (w.position == DecorationPosition.background) {
-        final ({Color? color, Gradient? degradado, bool imagen}) p = switch (d) {
-          BoxDecoration() => (color: d.color, degradado: d.gradient, imagen: d.image != null),
-          ShapeDecoration() => (color: d.color, degradado: d.gradient, imagen: d.image != null),
-          _ => (color: null, degradado: null, imagen: true),
-        };
-        if (p.imagen) indeterminado = true;
-        // El degradado se pinta encima del color de la misma decoración.
-        if (p.degradado != null) {
-          capa = p.degradado!.colors;
-        } else if (p.color != null) {
-          capa = [p.color!];
-        }
-      }
-    } else if (w is ColoredBox) {
-      capa = [w.color];
-    } else if (w is Scaffold) {
-      capa = [w.backgroundColor ?? Theme.of(a).scaffoldBackgroundColor];
-    } else if (w is CustomPaint && w.painter != null && !_pintoresDeBorde.contains(w.painter.runtimeType.toString())) {
-      indeterminado = true;
-    }
-    if (capa.isNotEmpty && capa.every((c) => c.a > 0)) {
-      capas.add(capa);
-      if (capa.every((c) => c.a >= 1)) opaco = true;
-    }
-    return !opaco;
-  });
-  var fondos = <Color>[AppColors.background];
-  for (final capa in capas.reversed) {
-    fondos = [for (final base in fondos) for (final c in capa) Color.alphaBlend(c, base)];
-  }
-  return (fondo: (colores: fondos, indeterminado: indeterminado), opacidad: opacidad);
-}
+const _piso = pisoContraste;
+const _deseable = contrasteDeseable;
 
 /// Textos e íconos exentos del piso, medidos solo para el informe.
 final _exentos = <String>[];
@@ -277,88 +189,9 @@ final _exentos = <String>[];
 /// Elementos sobre un degradado, con su peor caso, solo para el informe.
 final _degradados = <String>[];
 
-/// Único caso exento del piso: el texto y el ícono de un botón deshabilitado o cargando (un `SlButton`
-/// cargando también llega sin callback). Motivo: 'componente inactivo, exento de contraste'.
-bool _enBotonInactivo(Element el) {
-  var inactivo = false;
-  el.visitAncestorElements((a) {
-    final w = a.widget;
-    if (w is ButtonStyleButton) {
-      inactivo = !w.enabled;
-      return false;
-    }
-    return true;
-  });
-  return inactivo;
-}
-
-/// Mide todo el texto y los íconos visibles de lo que hay montado. Los íconos de Flutter son un
-/// `RichText` de un solo glifo en una fuente de íconos, así que se recorren juntos.
-({List<_Medida> medidas, List<String> sinFondo}) _medir(WidgetTester tester, String pantalla) {
-  final medidas = <_Medida>[];
-  final sinFondo = <String>[];
-  for (final el in find.byType(RichText).evaluate()) {
-    final caja = el.renderObject;
-    if (caja is! RenderBox || !caja.hasSize || caja.size.isEmpty) continue;
-    final rich = el.widget as RichText;
-    final hojas = <(String, TextStyle?)>[];
-    void visitar(InlineSpan s, TextStyle? heredado) {
-      if (s is! TextSpan) return;
-      final estilo = heredado == null ? s.style : heredado.merge(s.style);
-      final t = s.text;
-      if (t != null && t.trim().isNotEmpty) hojas.add((t, estilo));
-      for (final h in s.children ?? const <InlineSpan>[]) {
-        visitar(h, estilo);
-      }
-    }
-
-    visitar(rich.text, null);
-    if (hojas.isEmpty) continue;
-    final f = _fondoDe(el);
-    if (f.opacidad <= 0) continue;
-    if (_enBotonInactivo(el)) {
-      _exentos.add('$pantalla|${hojas.map((h) => h.$1.trim()).join(' ')}');
-      continue;
-    }
-    for (final (texto, estilo) in hojas) {
-      final color = estilo?.color;
-      // Sin color de texto o sin fondo determinable no hay medida: es un fallo, no una exención.
-      if (color == null || f.fondo.indeterminado) {
-        sinFondo.add('$pantalla|${color == null ? 'sin color de texto' : 'fondo indeterminado'}|${texto.trim()}');
-        continue;
-      }
-      // Con un degradado se mide contra cada uno de sus colores y se queda el peor caso.
-      var fg = color, bg = f.fondo.colores.first;
-      var peor = double.infinity;
-      for (final fondo in f.fondo.colores) {
-        final candidato = Color.alphaBlend(color.withValues(alpha: color.a * f.opacidad), fondo);
-        final r = _contraste(candidato, fondo);
-        if (r < peor) {
-          peor = r;
-          fg = candidato;
-          bg = fondo;
-        }
-      }
-      final familia = estilo?.fontFamily ?? '';
-      final esIcono = familia.contains('Icons') || familia.contains('Symbols');
-      final etiqueta = esIcono ? 'U+${texto.runes.first.toRadixString(16).toUpperCase()}' : texto.trim().replaceAll('\n', ' ');
-      medidas.add(
-        _Medida(
-          pantalla,
-          esIcono ? 'icono' : 'texto',
-          etiqueta.length > 40 ? '${etiqueta.substring(0, 40)}...' : etiqueta,
-          peor,
-          fg,
-          bg,
-        ),
-      );
-      if (f.fondo.colores.length > 1) {
-        _degradados.add('${medidas.last.fila}|fondos=${f.fondo.colores.map(_hex).join(',')}');
-      }
-    }
-  }
-  return (medidas: medidas, sinFondo: sinFondo);
-}
+/// Mide todo el texto y los íconos visibles de lo que hay montado.
+({List<MedidaContraste> medidas, List<String> sinFondo}) _medir(WidgetTester tester, String pantalla) =>
+    medirContraste(find.byType(RichText).evaluate(), pantalla, exentos: _exentos, degradados: _degradados);
 
 Future<void> _abrirComo(WidgetTester tester, String? correo, String ruta, {bool permisosVistos = false}) async {
   final db = MemoriaBaseDatos(latencia: Duration.zero);
@@ -422,7 +255,7 @@ void main() {
     'A alerta detalle alt-302': (t) => _abrirComo(t, a, AppRoutes.adminAlertDetail('alt-302')),
     'D guía de estilos': (t) => _abrirComo(t, g, AppRoutes.styleGuide),
   };
-  final todas = <_Medida>[];
+  final todas = <MedidaContraste>[];
   var sinFondo = 0;
 
   for (final e in estados.entries) {
@@ -463,7 +296,7 @@ void main() {
   tearDownAll(() {
     final ruta = Platform.environment['CONTRASTE_INFORME'];
     if (ruta == null) return;
-    final unicas = <String, _Medida>{};
+    final unicas = <String, MedidaContraste>{};
     for (final m in todas) {
       if (m.razon >= _piso && m.razon < _deseable) unicas.putIfAbsent('${m.texto}|${m.fg}|${m.bg}', () => m);
     }
