@@ -3,9 +3,11 @@
 library;
 
 export 'alerta.dart';
+export 'config_mapa.dart';
 export 'configuracion.dart';
 export 'enums.dart';
 export 'errores.dart';
+export 'escena_mapa.dart';
 export 'filtro_alertas_guardia.dart';
 export 'filtro_historial.dart';
 export 'filtro_mi_historial.dart';
@@ -20,5 +22,6 @@ export 'regla_prioridad.dart';
 export 'regla_registro.dart';
 export 'regla_tiempo_turno.dart';
 export 'regla_turno.dart';
+export 'ruta_calculada.dart';
 export 'texto_busqueda.dart';
 export 'usuario.dart';

@@ -6,6 +6,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// G-02 (D56): el push de Firebase se arma solo si el configurador dejó el archivo (nunca se
+// versiona). Sin él, la app compila y arranca; AvisosPushFcm devuelve la versión apagada.
+val hayGoogleServices = file("google-services.json").exists()
+if (hayGoogleServices) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("SafeLink: sin android/app/google-services.json; el push queda apagado.")
+}
+
 // Firma de release (FIRMA-01): los datos viven en android/key.properties, que nunca se versiona
 // (ver android/key.properties.example y docs/FIRMA_Y_EMPAQUETADO.md). El keystore vive fuera del repo.
 val keystorePropertiesFile = rootProject.file("key.properties")
@@ -20,10 +29,13 @@ fun claveFirma(nombre: String): String =
 
 android {
     namespace = "com.utez.safelink"
-    compileSdk = flutter.compileSdkVersion
+    // G-02 (LOGIC-02 · R4): flutter_local_notifications 23.x exige compileSdk 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // G-02: el plugin exige desugaring de librerías.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -75,6 +87,11 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // G-02 (LOGIC-02): requerido por flutter_local_notifications 23.x.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {

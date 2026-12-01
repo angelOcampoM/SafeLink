@@ -12,6 +12,7 @@ import '../comun/rutas/app_routes.dart';
 import '../comun/tema/theme.dart';
 import '../comun/widgets/widgets.dart';
 import 'listado_alertas_view_model.dart';
+import 'recarga_al_volver.dart';
 import 'widgets/widgets_guardia.dart';
 
 class ListadoAlertasPage extends StatefulWidget {
@@ -22,25 +23,32 @@ class ListadoAlertasPage extends StatefulWidget {
   State<ListadoAlertasPage> createState() => _ListadoAlertasPageState();
 }
 
-class _ListadoAlertasPageState extends State<ListadoAlertasPage> {
+class _ListadoAlertasPageState extends State<ListadoAlertasPage> with RecargaAlVolver {
   late final ListadoAlertasViewModel vm = widget.viewModel;
+  late final AppLifecycleListener _ciclo;
 
   static const _margenFila = EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm);
 
   @override
   void initState() {
     super.initState();
+    _ciclo = AppLifecycleListener(onResume: vm.revisarAvisos);
     vm.iniciar();
   }
 
   @override
+  void alVolverAVerse() => vm.revisarAvisos();
+
+  @override
   void dispose() {
+    _ciclo.dispose();
     vm.dispose();
     super.dispose();
   }
 
-  void _verEntrante(String id) {
-    vm.descartarEntrante();
+  Future<void> _verEntrante(String id) async {
+    if (!await vm.abrirEntrante()) return;
+    if (!mounted) return;
     context.push(AppRoutes.guardIncoming(id));
   }
 
@@ -71,60 +79,133 @@ class _ListadoAlertasPageState extends State<ListadoAlertasPage> {
             if (motivo != null) return SinRecibirAlertasView(motivo: motivo, onRefresh: vm.recargar);
             final entrante = vm.entrante;
             final f = vm.filtro;
-            return Column(
-              children: [
-                Padding(padding: _margenFila, child: BarraTurno(guardia: guardia)),
-                if (entrante != null)
-                  Padding(
-                    padding: _margenFila,
-                    child: BannerAlertaEntrante(
-                      entrante: entrante,
-                      onVer: () => _verEntrante(entrante.alerta.id),
-                      onOcultar: vm.descartarEntrante,
+            return RefreshIndicator(
+              onRefresh: vm.recargar,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      children: [
+                        Padding(padding: _margenFila, child: BarraTurno(guardia: guardia)),
+                        if (vm.mostrarAvisoPermisos)
+                          Padding(
+                            padding: _margenFila,
+                            child: SlBanner(
+                              type: SlBannerType.warning,
+                              title: vm.faltaNotificaciones
+                                  ? 'Notificaciones desactivadas'
+                                  : 'Activa las alertas a pantalla completa',
+                              message: vm.faltaNotificaciones
+                                  ? 'Sin este permiso no te llegarán alertas con la app cerrada.'
+                                  : 'Android pide activarlo a mano: en Ajustes, entra a «Notificaciones de pantalla completa» y activa SafeLink. Así la alerta se ve aunque el teléfono esté bloqueado.',
+                              action: TextButton(
+                                onPressed: vm.abrirAjustesAvisos,
+                                child: const Text('Abrir ajustes'),
+                              ),
+                            ),
+                          ),
+                        if (vm.mostrarAvisoBateria)
+                          Padding(
+                            padding: _margenFila,
+                            child: SlBanner(
+                              type: SlBannerType.info,
+                              title: 'Ahorro de batería activo',
+                              message: 'El sistema puede retrasar las alertas. En Ajustes, quita a SafeLink de la optimización de batería.',
+                              action: TextButton(
+                                onPressed: vm.abrirAjustesBateria,
+                                child: const Text('Abrir ajustes'),
+                              ),
+                            ),
+                          ),
+                        if (entrante != null)
+                          Padding(
+                            padding: _margenFila,
+                            child: BannerAlertaEntrante(
+                              entrante: entrante,
+                              onVer: () => _verEntrante(entrante.alerta.id),
+                              onOcultar: vm.descartarEntrante,
+                            ),
+                          ),
+                        FiltrosListado(
+                          filtro: f,
+                          onDistancia: () => _elegir<int?>(
+                            'Distancia',
+                            [null, ...FiltroAlertasDisponibles.distancias],
+                            etiquetaDistancia,
+                            f.distanciaMaxMetros,
+                            vm.cambiarDistancia,
+                          ),
+                          onEvidencia: () => _elegir('Evidencia', FiltroEvidencia.values, (e) => e.etiqueta, f.evidencia, vm.cambiarEvidencia),
+                          onOrden: () => _elegir('Ordenar por', OrdenAlertasDisponibles.values, (o) => o.etiqueta, f.orden, vm.cambiarOrden),
+                          onMetodo: vm.cambiarMetodo,
+                          onLimpiar: vm.limpiarFiltros,
+                        ),
+                      ],
                     ),
                   ),
-                FiltrosListado(
-                  filtro: f,
-                  onDistancia: () => _elegir<int?>(
-                    'Distancia',
-                    [null, ...FiltroAlertasDisponibles.distancias],
-                    etiquetaDistancia,
-                    f.distanciaMaxMetros,
-                    vm.cambiarDistancia,
-                  ),
-                  onEvidencia: () => _elegir('Evidencia', FiltroEvidencia.values, (e) => e.etiqueta, f.evidencia, vm.cambiarEvidencia),
-                  onOrden: () => _elegir('Ordenar por', OrdenAlertasDisponibles.values, (o) => o.etiqueta, f.orden, vm.cambiarOrden),
-                  onMetodo: vm.cambiarMetodo,
-                  onLimpiar: vm.limpiarFiltros,
-                ),
-                Expanded(
-                  child: SlStateView<List<AlertaPriorizada>>(
-                    estado: vm.estado,
-                    onRetry: vm.recargar,
-                    onRefresh: vm.recargar,
-                    empty: const EmptyState(
-                      icon: Icons.shield_outlined,
-                      color: AppColors.success,
-                      title: 'Todo tranquilo',
-                      message: 'No hay alertas en tu zona. Te avisaremos en cuanto llegue una.',
-                    ),
-                    builder: (context, _) {
-                      final lista = vm.filtradas;
-                      if (lista.isEmpty) return SinResultadosFiltrosView(onLimpiar: vm.limpiarFiltros);
-                      return ListaAlertasDisponibles(
-                        alertas: lista,
-                        contador: f.filtraAlertas ? '${lista.length} de ${vm.total} alertas' : '${vm.total} alertas',
-                        ahora: vm.ahora,
-                        onAbrir: (id) => context.push(AppRoutes.guardAlertDetail(id)),
-                      );
-                    },
-                  ),
-                ),
-              ],
+                  ..._contenido(),
+                ],
+              ),
             );
           },
         ),
       ),
     );
+  }
+
+  /// Estado del listado como slivers: todos los items se construyen sin importar lo que ocupe el encabezado.
+  List<Widget> _contenido() {
+    final f = vm.filtro;
+    if (vm.estado is! Listo<List<AlertaPriorizada>>) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: SlStateView<List<AlertaPriorizada>>(
+            estado: vm.estado,
+            onRetry: vm.recargar,
+            empty: const EmptyState(
+              icon: Icons.shield_outlined,
+              color: AppColors.success,
+              title: 'Todo tranquilo',
+              message: 'No hay alertas en tu zona. Te avisaremos en cuanto llegue una.',
+            ),
+            builder: (_, __) => const SizedBox.shrink(),
+          ),
+        ),
+      ];
+    }
+    final lista = vm.filtradas;
+    if (lista.isEmpty) {
+      return [
+        SliverToBoxAdapter(
+          child: EmptyState(
+            icon: Icons.filter_alt_off_outlined,
+            title: 'Sin alertas con estos filtros',
+            message: 'Hay alertas en tu zona que no coinciden con lo que elegiste.',
+            action: SlButton(label: 'Limpiar filtros', expand: false, variant: SlButtonVariant.secondary, onPressed: vm.limpiarFiltros),
+          ),
+        ),
+      ];
+    }
+    final contador = f.filtraAlertas ? '${lista.length} de ${vm.total} alertas' : '${vm.total} alertas';
+    return [
+      SliverPadding(
+        padding: AppSpacing.screen,
+        sliver: SliverList.separated(
+          itemCount: lista.length + 1,
+          separatorBuilder: (_, __) => AppSpacing.gapSm,
+          itemBuilder: (context, i) => i == 0
+              ? Text(contador, style: context.text.bodySmall)
+              : AlertCard(
+                  alert: lista[i - 1].alerta,
+                  now: vm.ahora,
+                  distanceMeters: lista[i - 1].distanciaMetros,
+                  showStatus: false,
+                  onTap: () => context.push(AppRoutes.guardAlertDetail(lista[i - 1].alerta.id)),
+                ),
+        ),
+      ),
+    ];
   }
 }

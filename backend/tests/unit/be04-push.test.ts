@@ -10,7 +10,12 @@ import { buildApp } from '../../src/app.js';
 import { ConfigError, loadConfig, type Config } from '../../src/config/env.js';
 import { createFcmNotifier, signServiceAccountJwt } from '../../src/notifications/fcm-notifier.js';
 import { createNoopNotifier } from '../../src/notifications/noop-notifier.js';
-import { buildPushData, type PushLogger } from '../../src/notifications/push-notifier.js';
+import {
+  buildClosedPushData,
+  buildPushData,
+  segundosRestantes,
+  type PushLogger,
+} from '../../src/notifications/push-notifier.js';
 import { createRecordingNotifier } from '../helpers/recording-notifier.js';
 
 const SECRETO = 'x'.repeat(32);
@@ -347,6 +352,86 @@ describe('FCM - envío', () => {
     expect(r.sent).toBe(12);
     expect(max).toBeLessThanOrEqual(3);
     expect(max).toBeGreaterThan(1);
+  });
+});
+
+// ---------- vencimiento y cierre (LOGIC-05) ----------
+describe('FCM - vencimiento y cierre', () => {
+  it('el aviso lleva expiresAt y validForSeconds, y el ttl es el mismo número (criterio 1b)', async () => {
+    const h = harness(() => json(200, {}));
+    const expiresAt = new Date(h.clock.ms + 33_000).toISOString();
+    await notifier(h, { ttlSeconds: 300 }).sendAlert({
+      tokens: ['t1'],
+      alertId: 'a1',
+      urgent: false,
+      expiresAt,
+      validForSeconds: 33,
+    });
+    const body = JSON.parse((h.sendCalls[0] as Call).body) as {
+      message: { data: Record<string, string>; android: { priority: string; ttl: string } };
+    };
+    expect(body.message.data).toEqual({
+      type: 'alert',
+      alertId: 'a1',
+      urgent: 'false',
+      expiresAt,
+      validForSeconds: '33',
+    });
+    expect(body.message.android).toEqual({ priority: 'HIGH', ttl: '33s' });
+  });
+
+  it('a 33 s y a 32,2 s los segundos restantes redondean hacia arriba a 33', () => {
+    const now = new Date('2026-11-28T18:00:00.000Z');
+    expect(segundosRestantes(new Date(now.getTime() + 33_000), now)).toBe(33);
+    expect(segundosRestantes(new Date(now.getTime() + 32_200), now)).toBe(33);
+  });
+
+  it('segundosRestantes devuelve null cuando ya venció', () => {
+    const now = new Date('2026-11-28T18:00:00.000Z');
+    expect(segundosRestantes(now, now)).toBeNull();
+    expect(segundosRestantes(new Date(now.getTime() - 1000), now)).toBeNull();
+  });
+
+  it('validForSeconds nunca supera el máximo del notificador (criterio 2)', async () => {
+    const h = harness(() => json(200, {}));
+    await notifier(h).sendAlert({ tokens: ['t1'], alertId: 'a1', urgent: false, validForSeconds: 600 });
+    const body = JSON.parse((h.sendCalls[0] as Call).body) as {
+      message: { data: Record<string, string>; android: { ttl: string } };
+    };
+    expect(body.message.android.ttl).toBe(`${String(TTL)}s`);
+    expect(body.message.data['validForSeconds']).toBe(String(TTL));
+  });
+
+  it('buildPushData arma los dos campos como texto y los omite si faltan', () => {
+    expect(buildPushData('a1', true, '2026-11-28T18:05:00.000Z', 87)).toEqual({
+      type: 'alert',
+      alertId: 'a1',
+      urgent: 'true',
+      expiresAt: '2026-11-28T18:05:00.000Z',
+      validForSeconds: '87',
+    });
+    expect(buildPushData('a1', false)).toEqual({ type: 'alert', alertId: 'a1', urgent: 'false' });
+  });
+
+  it('buildClosedPushData solo lleva el tipo y el id', () => {
+    expect(buildClosedPushData('a1')).toEqual({ type: 'alert_closed', alertId: 'a1' });
+  });
+
+  it('el cierre va con prioridad NORMAL, sin apns y con el mismo ttl (criterio 6)', async () => {
+    const h = harness(() => json(200, {}));
+    const r = await notifier(h).sendAlertClosed({ tokens: ['t1'], alertId: 'a1', ttlSeconds: 42 });
+    expect(r).toEqual({ sent: 1, failed: 0, invalidTokens: [] });
+    const body = JSON.parse((h.sendCalls[0] as Call).body) as { message: Record<string, unknown> };
+    expect(body.message['apns']).toBeUndefined();
+    expect(body.message['android']).toEqual({ priority: 'NORMAL', ttl: '42s' });
+    expect(body.message['data']).toEqual({ type: 'alert_closed', alertId: 'a1' });
+  });
+
+  it('el cierre nunca usa un ttl menor a 1 s', async () => {
+    const h = harness(() => json(200, {}));
+    await notifier(h).sendAlertClosed({ tokens: ['t1'], alertId: 'a1', ttlSeconds: 0 });
+    const body = JSON.parse((h.sendCalls[0] as Call).body) as { message: { android: { ttl: string } } };
+    expect(body.message.android.ttl).toBe('1s');
   });
 });
 
@@ -885,6 +970,11 @@ describe('No-op y doble de pruebas', () => {
       expect(called).toBe(0);
       expect(logs).toHaveLength(1);
       expect(logs[0]?.obj).toEqual({ alertId: 'a1', urgent: true, recipients: 2 });
+      // LOGIC-05: el cierre también es no-op y solo deja id y conteo.
+      const cierre = await n.sendAlertClosed({ tokens: ['SECRETO-3'], alertId: 'a1', ttlSeconds: 5 });
+      expect(cierre).toEqual({ sent: 0, failed: 0, invalidTokens: [] });
+      expect(logs).toHaveLength(2);
+      expect(logs[1]?.obj).toEqual({ alertId: 'a1', recipients: 1 });
       expect(JSON.stringify(logs)).not.toContain('SECRETO');
     } finally {
       globalThis.fetch = original;
@@ -903,6 +993,9 @@ describe('No-op y doble de pruebas', () => {
     tokens.push('c');
     expect(r).toEqual({ sent: 2, failed: 0, invalidTokens: [] });
     expect(n.calls).toEqual([{ tokens: ['a', 'b'], alertId: 'x', urgent: false }]);
+    // LOGIC-05: los cierres se guardan aparte.
+    await n.sendAlertClosed({ tokens: ['c'], alertId: 'x', ttlSeconds: 3 });
+    expect(n.closedCalls).toEqual([{ tokens: ['c'], alertId: 'x', ttlSeconds: 3 }]);
   });
 
   it('createRecordingNotifier devuelve la respuesta configurada', async () => {

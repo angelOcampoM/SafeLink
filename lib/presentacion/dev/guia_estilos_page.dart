@@ -334,6 +334,33 @@ class _Content extends StatelessWidget {
           AppSpacing.gapSm,
           SlBanner(type: SlBannerType.danger, message: 'Correo o contraseña incorrectos'),
         ]),
+        _Section(
+          'Avisos del guardia (G-02)',
+          note: 'Banners de permisos y ahorro de batería en el listado del guardia.',
+          [
+            SlBanner(
+              type: SlBannerType.warning,
+              title: 'Notificaciones desactivadas',
+              message: 'Sin este permiso no te llegarán alertas con la app cerrada.',
+              action: TextButton(onPressed: () {}, child: const Text('Abrir ajustes')),
+            ),
+            AppSpacing.gapSm,
+            SlBanner(
+              type: SlBannerType.warning,
+              title: 'Activa las alertas a pantalla completa',
+              message:
+                  'Android pide activarlo a mano: en Ajustes, entra a «Notificaciones de pantalla completa» y activa SafeLink. Así la alerta se ve aunque el teléfono esté bloqueado.',
+              action: TextButton(onPressed: () {}, child: const Text('Abrir ajustes')),
+            ),
+            AppSpacing.gapSm,
+            SlBanner(
+              type: SlBannerType.info,
+              title: 'Ahorro de batería activo',
+              message: 'El sistema puede retrasar las alertas. En Ajustes, quita a SafeLink de la optimización de batería.',
+              action: TextButton(onPressed: () {}, child: const Text('Abrir ajustes')),
+            ),
+          ],
+        ),
         _Section('SlCard', [
           const SlCard(child: Text('Tarjeta base')),
           AppSpacing.gapSm,
@@ -407,6 +434,12 @@ class _Content extends StatelessWidget {
                 InfoRow(icon: Icons.near_me_outlined, label: 'Distancia', value: '640 m', valueColor: AppColors.info),
                 InfoRow(icon: Icons.explore_outlined, label: 'Rumbo', value: '40° NE'),
                 InfoRow(
+                  icon: Icons.explore_outlined,
+                  label: 'Rumbo de la cámara',
+                  value: 'Rumbo no disponible',
+                  valueColor: AppColors.textMuted,
+                ),
+                InfoRow(
                   icon: Icons.location_off_outlined,
                   label: 'Ubicación',
                   value: textoUbicacionNoDisponible,
@@ -454,6 +487,69 @@ class _Specials extends StatelessWidget {
             ],
           ),
         ]),
+        _Section(
+          'MapaSafeLink',
+          note: 'En modo simulado, sin ubicación del usuario y estados de navegación.',
+          [
+            MapaSafeLink(
+              alto: 200,
+              distanciaMetros: 640,
+              escena: EscenaMapa(
+                puntos: [
+                  PuntoMapa(posicion: const PuntoGeo(18.8505, -99.2007), tipo: TipoPuntoMapa.usuario, rumbo: 40),
+                  PuntoMapa(posicion: const PuntoGeo(18.8460, -99.2050), tipo: TipoPuntoMapa.guardia),
+                ],
+                radioGeocercaMetros: 50,
+              ),
+            ),
+            AppSpacing.gapSm,
+            MapaSafeLink(
+              alto: 200,
+              escena: EscenaMapa(faltaUbicacionUsuario: true),
+            ),
+            AppSpacing.gapSm,
+            TarjetaUsuarioDistancia(
+              alerta: Alerta(
+                id: 'demo-nav',
+                usuarioId: 'u',
+                nombreUsuario: 'Rosa María Díaz',
+                telefonoUsuario: '7771234567',
+                estado: EstadoAlerta.enAtencion,
+                metodo: MetodoDisparo.toque,
+                disparadaEn: DateTime(2026, 11, 28, 10, 30),
+              ),
+              distancia: null,
+              dentro: false,
+            ),
+            AppSpacing.gapSm,
+            SlCard(
+              child: AlertaTerminadaView(
+                alerta: Alerta(
+                  id: 'demo-fin',
+                  usuarioId: 'u',
+                  nombreUsuario: 'Rosa María Díaz',
+                  estado: EstadoAlerta.sinRespuesta,
+                  metodo: MetodoDisparo.toque,
+                  disparadaEn: DateTime(2026, 11, 28, 10, 30),
+                ),
+                onVolver: () {},
+              ),
+            ),
+          ],
+        ),
+        _Section(
+          'VistaAlarmaBloqueo',
+          note: 'Vista neutra sobre la pantalla de bloqueo sin datos personales (G-02 · D23).',
+          [
+            SizedBox(
+              height: 360,
+              child: ClipRRect(
+                borderRadius: AppRadius.brMd,
+                child: VistaAlarmaBloqueo(onVerAlerta: () {}),
+              ),
+            ),
+          ],
+        ),
         const _Section('EmptyState', [
           SlCard(
             child: EmptyState(

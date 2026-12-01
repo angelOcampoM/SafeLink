@@ -2,6 +2,8 @@
 // SectionHeader, EmptyState, InfoRow, InitialsAvatar, MetricTile, LoadingView,
 // BrandMark, CenteredContent. No hace: no carga datos.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../tema/theme.dart';
@@ -171,25 +173,65 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final estiloEtiqueta = context.text.bodyMedium;
+    final estiloValor = context.text.titleSmall?.copyWith(color: valueColor);
+    final icono = Icon(icon, size: AppSizes.iconSm, color: AppColors.textSecondary);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          Icon(icon, size: AppSizes.iconSm, color: AppColors.textSecondary),
-          AppSpacing.gapSm,
-          Text(label, style: context.text.bodyMedium),
-          AppSpacing.gapSm,
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: context.text.titleSmall?.copyWith(color: valueColor),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Se mide la etiqueta y la palabra más larga del valor: si caben en una fila, se dibuja la fila de siempre.
+          final palabraLarga = value
+              .split(RegExp(r'\s+'))
+              .fold<double>(0, (m, p) => math.max(m, anchoDeTexto(context, p, estiloValor)));
+          final minimo = AppSizes.iconSm +
+              AppSpacing.sm * 2 +
+              anchoDeTexto(context, label, estiloEtiqueta) +
+              palabraLarga;
+          if (minimo <= constraints.maxWidth) {
+            return Row(
+              children: [
+                icono,
+                AppSpacing.gapSm,
+                Text(label, style: estiloEtiqueta),
+                AppSpacing.gapSm,
+                Expanded(child: Text(value, textAlign: TextAlign.right, style: estiloValor)),
+              ],
+            );
+          }
+          // No caben: etiqueta y valor van apilados.
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              icono,
+              AppSpacing.gapSm,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: estiloEtiqueta),
+                    Text(value, style: estiloValor),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
+}
+
+/// Ancho natural de [texto] en una línea, con el estilo heredado y la escala de texto del contexto.
+double anchoDeTexto(BuildContext context, String texto, TextStyle? estilo) {
+  final medidor = TextPainter(
+    text: TextSpan(text: texto, style: DefaultTextStyle.of(context).style.merge(estilo)),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final ancho = medidor.width;
+  medidor.dispose();
+  return ancho;
 }
 
 /// Avatar circular con iniciales.

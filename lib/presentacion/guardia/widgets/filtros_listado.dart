@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import '../../../dominio/dominio.dart';
 import '../../comun/formato.dart';
 import '../../comun/tema/theme.dart';
-import '../../comun/widgets/widgets.dart';
 
 /// Etiqueta de una distancia máxima ("≤ 500 m", "≤ 1 km") o "Cualquier distancia".
 String etiquetaDistancia(int? metros) => switch (metros) {
@@ -122,27 +121,6 @@ class HojaOpciones extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-/// Hay alertas en la zona, pero ninguna cumple los filtros.
-class SinResultadosFiltrosView extends StatelessWidget {
-  const SinResultadosFiltrosView({super.key, required this.onLimpiar});
-  final VoidCallback onLimpiar;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        EmptyState(
-          icon: Icons.filter_alt_off_outlined,
-          title: 'Sin alertas con estos filtros',
-          message: 'Hay alertas en tu zona que no coinciden con lo que elegiste.',
-          action: SlButton(label: 'Limpiar filtros', expand: false, variant: SlButtonVariant.secondary, onPressed: onLimpiar),
-        ),
-      ],
     );
   }
 }

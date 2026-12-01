@@ -30,7 +30,7 @@ const pares = [...dart.matchAll(/super\('([A-Z_]+)',\s*'([^']*)'\)/g)].map(
 );
 
 describe('Contrato de mensajes con lib/dominio/errores.dart (BE-01 paso 4)', () => {
-  it('el front define 7 códigos con mensaje literal (NOT_FOUND e INVALID_STATE son dinámicos)', () => {
+  it('el front define 8 códigos con mensaje literal (NOT_FOUND e INVALID_STATE son dinámicos)', () => {
     expect(pares.map(([c]) => c).sort()).toEqual(
       [
         'INVALID_CREDENTIALS',
@@ -40,6 +40,8 @@ describe('Contrato de mensajes con lib/dominio/errores.dart (BE-01 paso 4)', () 
         'OUTSIDE_GEOFENCE',
         'UNAUTHORIZED',
         'SERVICE_UNAVAILABLE',
+        // LOGIC-01 C-L01-3b: el front tipa el 429 con el mensaje de MESSAGES.
+        'TOO_MANY_REQUESTS',
       ].sort(),
     );
   });
@@ -60,12 +62,12 @@ describe('Contrato de mensajes con lib/dominio/errores.dart (BE-01 paso 4)', () 
     expect(notFound().message).toBe('No encontramos lo que buscabas');
   });
 
-  it('los 9 códigos del front están en ERROR_CODES y los únicos extras aprobados son FORBIDDEN y TOO_MANY_REQUESTS', () => {
+  it('los 10 códigos del front están en ERROR_CODES y el único extra aprobado es FORBIDDEN', () => {
     const frente = new Set([...pares.map(([c]) => c), 'NOT_FOUND', 'INVALID_STATE']);
-    expect(frente.size).toBe(9);
+    expect(frente.size).toBe(10);
     for (const c of frente) expect(ERROR_CODES).toContain(c);
     const extras = ERROR_CODES.filter((c) => !frente.has(c));
-    expect(extras).toEqual(['FORBIDDEN', 'TOO_MANY_REQUESTS']);
+    expect(extras).toEqual(['FORBIDDEN']);
     expect(MESSAGES.FORBIDDEN).toBe('No tienes permiso para realizar esta acción.');
     expect(MESSAGES.TOO_MANY_REQUESTS).toBe('Demasiados intentos. Espera un momento e intenta de nuevo.');
   });

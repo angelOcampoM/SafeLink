@@ -1,8 +1,13 @@
 package com.utez.safelink
 
+import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -16,18 +21,34 @@ import io.flutter.plugin.common.MethodChannel
  *   está encendido.
  * - `CANAL_EVENTOS`: una emisión por cada pulsación. Al suscribirse se entrega la pulsación
  *   pendiente, si el servicio disparó con la app cerrada.
+ *
+ * G-02 · Puente de bloqueo, pantalla completa y batería en `CANAL_AVISOS`. Dart es el dueño
+ * del estado sobre el bloqueo en G-02: aquí solo se ejecuta lo que pide (`mostrarSobreBloqueo`
+ * y `soltarSobreBloqueo`). U-05 conserva su regla nativa con `EXTRA_ALERTA_VOLUMEN`.
  */
 class MainActivity : FlutterActivity() {
 
     /**
      * U-05: la alerta tiene que verse aunque el teléfono esté bloqueado y la pantalla
-     * apagada. Sin esto, la notificación de pantalla completa del servicio abre la activity
-     * por detrás del bloqueo y la persona no ve nada.
+     * apagada. R1: solo el intent de U-05 lleva el extra; un arranque normal o un intent de
+     * G-02 deja las banderas en false.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
+        val u05 = intent.getBooleanExtra(VolumenAccessibilityService.EXTRA_ALERTA_VOLUMEN, false)
+        mostrarSobreBloqueo(u05)
+    }
+
+    /**
+     * U-05 llega aquí porque la activity es `singleTop`. Si el intent no es de U-05, no se
+     * tocan las banderas: Dart las gobierna con `mostrarSobreBloqueo` y `soltarSobreBloqueo`.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(VolumenAccessibilityService.EXTRA_ALERTA_VOLUMEN, false)) {
+            mostrarSobreBloqueo(true)
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -74,6 +95,99 @@ class MainActivity : FlutterActivity() {
                 }
             },
         )
+
+        MethodChannel(mensajero, CANAL_AVISOS).setMethodCallHandler { llamada, respuesta ->
+            when (llamada.method) {
+                "pantallaBloqueada" -> respuesta.success(keyguard().isKeyguardLocked)
+                "desbloquear" -> desbloquear(respuesta)
+                "mostrarSobreBloqueo" -> {
+                    mostrarSobreBloqueo(true)
+                    respuesta.success(null)
+                }
+                "soltarSobreBloqueo" -> {
+                    mostrarSobreBloqueo(false)
+                    respuesta.success(null)
+                }
+                "exentaDeAhorroBateria" -> respuesta.success(exentaDeAhorroBateria())
+                "abrirAjustesBateria" -> {
+                    abrirAjustesBateria()
+                    respuesta.success(null)
+                }
+                "puedeUsarPantallaCompleta" -> respuesta.success(puedeUsarPantallaCompleta())
+                "abrirAjustesPantallaCompleta" -> {
+                    abrirAjustesPantallaCompleta()
+                    respuesta.success(null)
+                }
+                else -> respuesta.notImplemented()
+            }
+        }
+    }
+
+    private fun keyguard(): KeyguardManager =
+        getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+
+    /** API 27+; en versiones menores el sistema pide desbloquear de forma normal. */
+    private fun mostrarSobreBloqueo(mostrar: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(mostrar)
+            setTurnScreenOn(mostrar)
+        }
+    }
+
+    private fun desbloquear(respuesta: MethodChannel.Result) {
+        val manager = keyguard()
+        if (!manager.isKeyguardLocked) {
+            respuesta.success(true)
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            respuesta.success(false)
+            return
+        }
+        runOnUiThread {
+            manager.requestDismissKeyguard(
+                this,
+                object : KeyguardManager.KeyguardDismissCallback() {
+                    override fun onDismissSucceeded() = respuesta.success(true)
+                    override fun onDismissCancelled() = respuesta.success(false)
+                    override fun onDismissError() = respuesta.success(false)
+                },
+            )
+        }
+    }
+
+    private fun exentaDeAhorroBateria(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val energia = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return energia.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun abrirAjustesBateria() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        startActivity(
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
+    /**
+     * `null` antes de Android 14: ahí el permiso se concede al instalar y el front debe
+     * reportar `noAplica`, no un banner que no se puede resolver (D57).
+     */
+    private fun puedeUsarPantallaCompleta(): Boolean? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        val avisos = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return avisos.canUseFullScreenIntent()
+    }
+
+    private fun abrirAjustesPantallaCompleta() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        startActivity(
+            Intent(
+                Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                Uri.parse("package:$packageName"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 
     /**
@@ -107,6 +221,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CANAL_METODOS = "com.utez.safelink/volumen"
         private const val CANAL_EVENTOS = "com.utez.safelink/volumen_eventos"
+        private const val CANAL_AVISOS = "safelink/avisos"
 
         @Volatile
         private var sink: EventChannel.EventSink? = null

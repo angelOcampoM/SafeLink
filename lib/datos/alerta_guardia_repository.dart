@@ -30,6 +30,10 @@ abstract interface class AlertaGuardiaRepository {
 
   Future<void> actualizarMiUbicacion(PuntoGeo ubicacion);
 
+  /// G-02 (D56): registra el token de push del teléfono del guardia.
+  /// Lanza los mismos `ErrorDominio` que el servicio (401, 429, 400…).
+  Future<void> registrarDispositivo(String token);
+
   /// Lanza `FueraDeGeocercaError`.
   Future<Alerta> marcarLlegada(String alertaId);
 

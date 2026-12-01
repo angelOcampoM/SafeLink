@@ -11,5 +11,13 @@ export function createNoopNotifier(logger?: PushLogger): PushNotifier {
       );
       return { sent: 0, failed: 0, invalidTokens: [] };
     },
+
+    async sendAlertClosed({ tokens, alertId }): Promise<PushResult> {
+      logger?.info(
+        { alertId, recipients: tokens.length },
+        'Push desactivado (PUSH_PROVIDER=none): no se envió el aviso de cierre',
+      );
+      return { sent: 0, failed: 0, invalidTokens: [] };
+    },
   };
 }

@@ -2,8 +2,6 @@
 // G-04 Detalle de alerta: foto de evidencia, mapa y tarjeta de datos.
 // Solo pintan la alerta que reciben.
 // No hacen: no aceptan la alerta, no validan disponibilidad ni cargan datos.
-//
-// TODO(G-06): sustituir MapPlaceholder por GoogleMap con la misma altura.
 
 import 'package:flutter/material.dart';
 
@@ -40,12 +38,17 @@ class FotoEvidencia extends StatelessWidget {
       height: _altoMedio,
       color: AppColors.surface,
       alignment: Alignment.center,
+      padding: AppSpacing.card,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.no_photography_outlined, color: AppColors.textMuted, size: AppSizes.iconLg),
           AppSpacing.gapXs,
-          Text(url == null ? 'Fotografía no disponible' : 'No se pudo cargar la foto', style: context.text.bodyMedium),
+          Text(
+            url == null ? 'Fotografía no disponible' : 'No se pudo cargar la foto',
+            style: context.text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );
@@ -59,8 +62,16 @@ class FotoEvidencia extends StatelessWidget {
               height: _altoMedio,
               width: double.infinity,
               fit: BoxFit.cover,
+              gaplessPlayback: true,
               errorBuilder: (_, __, ___) => placeholder,
-              loadingBuilder: (_, child, p) => p == null ? child : const SizedBox(height: _altoMedio, child: LoadingView()),
+              loadingBuilder: (_, child, p) => p == null
+                  ? child
+                  : Container(
+                      height: _altoMedio,
+                      color: AppColors.surface,
+                      alignment: Alignment.center,
+                      child: const LoadingView(),
+                    ),
               // El toque solo se habilita cuando hay imagen: si falla la carga,
               // `errorBuilder` ya sustituyó todo y aquí no se llega.
               frameBuilder: (context, child, frame, sincrona) =>
@@ -81,7 +92,13 @@ class _FotoAmpliable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void abrir() => VisorFoto.abrir(context, url: url, etiqueta: _etiquetaFoto, heroTag: heroTag);
-    final foto = heroTag == null ? child : Hero(tag: heroTag!, child: child);
+    final foto = heroTag == null
+        ? child
+        : Hero(
+            tag: heroTag!,
+            flightShuttleBuilder: vueloHeroFoto(url),
+            child: child,
+          );
     return Semantics(
       button: true,
       label: 'Ampliar fotografía',
@@ -96,10 +113,11 @@ class _FotoAmpliable extends StatelessWidget {
             right: AppSpacing.xs,
             bottom: AppSpacing.xs,
             child: Container(
-              padding: const EdgeInsets.all(AppSpacing.xxs),
+              padding: const EdgeInsets.all(AppSpacing.xs),
               decoration: BoxDecoration(
-                color: AppColors.background.withValues(alpha: 0.7),
+                color: AppColors.background.withValues(alpha: 0.78),
                 borderRadius: AppRadius.brSm,
+                border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
               ),
               child: const Icon(Icons.open_in_full_rounded, size: AppSizes.iconSm, color: AppColors.textPrimary),
             ),
@@ -118,21 +136,17 @@ class _FotoAmpliable extends StatelessWidget {
   }
 }
 
-/// Mapa simulado con el guardia y el usuario. Si la alerta no trae rumbo no se
-/// dibuja el cono: no hay hacia dónde apuntarlo (G-04).
+/// Mapa del detalle con el usuario, el guardia y el rumbo si existe (G-04).
 class MapaDetalleAlerta extends StatelessWidget {
-  const MapaDetalleAlerta({super.key, this.rumbo});
-  final int? rumbo;
+  const MapaDetalleAlerta({super.key, required this.escena, this.distancia});
+  final EscenaMapa? escena;
+  final double? distancia;
 
   @override
   Widget build(BuildContext context) {
-    return MapPlaceholder(
-      height: _altoMedio,
-      markers: [
-        const MapMarker(offset: Offset(-0.5, 0.5), color: AppColors.info, icon: Icons.shield_rounded),
-        MapMarker(offset: Offset.zero, color: AppColors.emergency, icon: Icons.person_pin_circle_rounded, heading: rumbo),
-      ],
-    );
+    final e = escena;
+    if (e == null) return const SizedBox(height: _altoMedio);
+    return MapaSafeLink(escena: e, alto: _altoMedio, distanciaMetros: distancia);
   }
 }
 

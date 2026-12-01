@@ -116,6 +116,99 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   });
 
+  testWidgets('G-04: el doble toque amplía centrado en el punto tocado', (tester) async {
+    await fotoEnCache(tester, _url);
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.dark(), home: const VisorFoto(url: _url, etiqueta: _etiqueta)),
+    );
+    await bombear(tester);
+
+    final visor = find.byType(InteractiveViewer);
+    final controlador = tester.widget<InteractiveViewer>(visor).transformationController!;
+    final origen = tester.getTopLeft(visor);
+    const puntoLocal = Offset(220, 140);
+    final puntoGlobal = origen + puntoLocal;
+
+    await tester.tapAt(puntoGlobal);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(puntoGlobal);
+    await tester.pump();
+
+    final matriz = controlador.value;
+    final traslacion = matriz.getTranslation();
+    expect(matriz.getMaxScaleOnAxis(), 2.0, reason: 'el doble toque acerca a 2x');
+    expect(traslacion.x, closeTo(-puntoLocal.dx, 0.5), reason: 'el punto tocado queda fijo en X');
+    expect(traslacion.y, closeTo(-puntoLocal.dy, 0.5), reason: 'el punto tocado queda fijo en Y');
+
+    await tester.tapAt(puntoGlobal);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(puntoGlobal);
+    await tester.pump();
+
+    expect(controlador.value.getMaxScaleOnAxis(), 1.0);
+    expect(controlador.value.getTranslation().x, 0.0);
+    expect(controlador.value.getTranslation().y, 0.0);
+
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('G-04: el zoom se reinicia al cerrar el visor', (tester) async {
+    await fotoEnCache(tester, _url);
+    await tester.pumpWidget(envolver(const FotoEvidencia(url: _url, heroTag: 'foto-alt-1')));
+    await bombear(tester);
+
+    await tester.tap(find.byType(InkWell));
+    await bombear(tester);
+
+    final visor = find.byType(InteractiveViewer);
+    final controlador = tester.widget<InteractiveViewer>(visor).transformationController!;
+    final centro = tester.getCenter(visor);
+
+    await tester.tapAt(centro);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(centro);
+    await tester.pump();
+    expect(controlador.value.getMaxScaleOnAxis(), 2.0);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Al tocar Cerrar, la matriz regresa a 1x antes de completar la salida.
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pump();
+    expect(controlador.value, Matrix4.identity(), reason: 'el zoom se reinicia al cerrar');
+    await bombear(tester);
+    expect(find.byType(VisorFoto), findsNothing);
+
+    // Al volver a abrir el visor, inicia en 1x.
+    await tester.tap(find.byType(InkWell));
+    await bombear(tester);
+    final nuevoControlador = tester.widget<InteractiveViewer>(find.byType(InteractiveViewer)).transformationController!;
+    expect(nuevoControlador.value.getMaxScaleOnAxis(), 1.0);
+  });
+
+  testWidgets('G-04: el botón Cerrar tiene área táctil mínima de 48 dp y fondo circular', (tester) async {
+    await fotoEnCache(tester, _url);
+    for (final tema in [AppTheme.dark(), ThemeData.light(useMaterial3: true)]) {
+      await tester.pumpWidget(
+        MaterialApp(theme: tema, home: const VisorFoto(url: _url, etiqueta: _etiqueta)),
+      );
+      await bombear(tester);
+
+      final botonFinder = find.ancestor(of: find.byIcon(Icons.close_rounded), matching: find.byType(IconButton));
+      expect(botonFinder, findsOneWidget);
+
+      final tamano = tester.getSize(botonFinder);
+      expect(tamano.width, greaterThanOrEqualTo(48.0), reason: 'ancho mínimo de 48 dp');
+      expect(tamano.height, greaterThanOrEqualTo(48.0), reason: 'alto mínimo de 48 dp');
+
+      final estilo = tester.widget<IconButton>(botonFinder).style!;
+      final fondo = estilo.backgroundColor?.resolve(const <WidgetState>{});
+      final forma = estilo.shape?.resolve(const <WidgetState>{});
+      expect(fondo, isNotNull, reason: 'fondo semitransparente visible sobre cualquier foto');
+      expect(fondo!.a, lessThan(1.0), reason: 'fondo semitransparente');
+      expect(forma, isA<CircleBorder>(), reason: 'fondo circular');
+    }
+  });
+
   testWidgets('G-04: la miniatura es un solo nodo "Ampliar fotografía"', (tester) async {
     await fotoEnCache(tester, _url);
     final semantica = tester.ensureSemantics();

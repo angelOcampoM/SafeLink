@@ -65,6 +65,8 @@ class RepoControlado implements AlertaGuardiaRepository {
   @override
   Future<void> actualizarMiUbicacion(PuntoGeo ubicacion) async {}
   @override
+  Future<void> registrarDispositivo(String token) async {}
+  @override
   Future<Alerta> marcarLlegada(String alertaId) => throw UnimplementedError();
 }
 

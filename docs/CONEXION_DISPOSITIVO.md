@@ -320,23 +320,27 @@ Cómo leer esta sección:
 
 **[Backend]** `PUT /users/me/device-token`, solo rol `guard`, cuerpo `{ "token": "<token FCM>" }`, responde `200 { "data": null }`.
 
-Flujo que el cliente debe seguir:
+**[Front, implementado en LOGIC-01]** `RegistroDispositivo` registra el token al iniciar sesión como guardia, al restaurar la sesión y cuando FCM lo rota; al cerrar sesión borra el token local. Los permisos del sistema los pide LOGIC-02 antes de registrar (D57, sección 10.4).
+
+Flujo que el cliente sigue:
 
 1. Iniciar sesión como guardia (`POST /auth/login`).
-2. Pedir permiso de notificaciones (sección 10.4) y obtener el token FCM del dispositivo.
+2. Pedir permiso de notificaciones (sección 10.4; implementado en LOGIC-02) y obtener el token FCM con `getToken()`.
 3. Enviar el token con `PUT /users/me/device-token`.
-4. Volver a registrarlo en cada uno de estos casos (**[Recomendación, no verificada]** para la parte de la API de Firebase; lo del servidor está verificado):
-   - cuando Firebase notifique un token nuevo (`onTokenRefresh` en el SDK de Flutter): FCM rota tokens y el anterior deja de servir;
+4. Volver a registrarlo en cada uno de estos casos:
+   - cuando Firebase notifique un token nuevo (`onTokenRefresh`): FCM rota tokens y el anterior deja de servir;
    - después de cada `POST /auth/login` nuevo: el servidor asocia el token a la sesión (`sid`) que lo registró, y solo un login crea una sesión nueva (`/auth/refresh` y `/auth/session` conservan el mismo `sid`, así que no hace falta registrarlo ahí);
    - al abrir la app como guardia, para refrescar `last_seen_at` (idempotente: repetirlo no duplica).
-5. En **logout** el servidor borra los tokens de esa sesión; la app no necesita un "desregistrar". También se borran al revocar la sesión por reutilización del refresh. Aun así, conviene borrar el token local de Firebase en el cliente al cerrar sesión **[Recomendación, no verificada]**.
+5. En **logout** el servidor borra los tokens de esa sesión; la app además borra el token local con `deleteToken()`, aunque el `logout` del servidor falle. También se borran al revocar la sesión por reutilización del refresh.
+
+**[Decisión D56]** `getToken()`, `deleteToken()` y `onTokenRefresh` están obsoletos en `firebase_messaging` 17.1.0; sus reemplazos (`register()`, `unregister()`, `onRegistered`) usan el Firebase Installation ID (FID), no el token de FCM. Se conservan con `// ignore: deprecated_member_use` y la migración a FID queda como LOGIC-06.
 
 Reglas del servidor que el cliente debe conocer **[Backend]**:
 
 - Formato: 1 a 512 caracteres de `A-Z a-z 0-9 _ : . -`, sin recortar espacios. Otro formato responde `400 INVALID_STATE` `El token del dispositivo no es válido`.
 - `401 UNAUTHORIZED` si la sesión ya fue revocada: no reintentar en bucle; ir a login.
 - `403 FORBIDDEN` si la cuenta no es guardia.
-- `429 TOO_MANY_REQUESTS` (30 por minuto por usuario por defecto): respetar `Retry-After`.
+- `429 TOO_MANY_REQUESTS` (30 por minuto por usuario por defecto): respetar `Retry-After`. El front espera lo que indique la cabecera (60 s si falta o no se entiende, acotado entre 1 s y 300 s) y reintenta una sola vez; si la sesión cambió de usuario o se cerró, no reintenta.
 - Si el mismo token se registra desde otra cuenta, **se reasigna** a la última: el teléfono que cambia de cuenta deja de recibir avisos de la anterior. Es un riesgo aceptado (D42): quien obtenga el token push de otro guardia puede quitarle sus avisos (no expone datos); no usarlo como mecanismo de cambio de cuenta.
 - Un guardia puede tener varios dispositivos (varios tokens). Un token inválido para FCM se borra solo del lado del servidor tras un envío fallido; vuelve a quedar registrado en cuanto el cliente lo registre de nuevo.
 
@@ -345,18 +349,34 @@ Reglas del servidor que el cliente debe conocer **[Backend]**:
 **[Backend]** Mensaje **solo de datos**, valores en texto:
 
 ```json
-{ "type": "alert", "alertId": "<uuid>", "urgent": "false" }
+{
+  "type": "alert",
+  "alertId": "<uuid>",
+  "urgent": "false",
+  "expiresAt": "2026-11-28T18:05:00.000Z",
+  "validForSeconds": "87"
+}
 ```
 
 - `urgent` es `"true"` si la alerta se disparó con doble clic de volumen (`shake`).
+- `validForSeconds` son los segundos que le quedaban al aviso cuando el servidor lo envió; es el mismo número que el `ttl` de Android. Es una duración, no una hora.
+- `expiresAt` es solo informativo: el front no descarta avisos con el reloj del teléfono; el vencimiento lo aplica FCM con el `ttl`.
 - No trae nombre, teléfono ni ubicación: hay que pedir el detalle al servidor.
 - En Android el mensaje no incluye bloque de notificación: **la app debe construir la notificación local** al recibirlo (en primer plano y, con un manejador de segundo plano, en segundo plano). **[Recomendación, no verificada]** para el manejador de segundo plano y de app terminada: es la forma habitual de FCM, pero el comportamiento con la app cerrada depende del fabricante y de las restricciones de batería.
 - En iOS el mensaje trae `aps.alert` con título `SafeLink` y cuerpo `Nueva alerta cerca de ti` (texto fijo del backend) y `sound: default`; el sistema lo muestra si la app tiene permiso.
-- Prioridad `HIGH` en Android y `apns-priority: 10` en iOS; vida del mensaje en Android = `ACCEPT_TIMEOUT_SECONDS` (300 s por defecto): un aviso que llega después de ese tiempo ya no tiene sentido.
+- Prioridad `HIGH` en Android y `apns-priority: 10` en iOS; vida del mensaje en Android = los segundos restantes (`validForSeconds`), como máximo `ACCEPT_TIMEOUT_SECONDS` (300 s por defecto): un aviso que llega después de ese tiempo ya no tiene sentido.
+
+Cuando la alerta sale de `searching` (aceptación o escalamiento), llega un cierre:
+
+```json
+{ "type": "alert_closed", "alertId": "<uuid>" }
+```
+
+El cierre solo lleva el id, va con prioridad `NORMAL`, sin `apns` y con `ttl = ACCEPT_TIMEOUT_SECONDS`. Regla del contrato: un `alert_closed` retira la notificación de ese `alertId` y no abre la app.
 
 ### 10.4 Android: canal de alarma, pantalla completa y permisos
 
-Todo esto es **[Recomendación, no verificada]**: no existe aún en `lib/` ni en `android/` de este repo.
+**Implementado por D57.** Lo que sigue describe el comportamiento real de LOGIC-02: la app construye la notificación local con `flutter_local_notifications` 23.x, canal `safelink_alertas_guardia_v1` (importancia máxima, audio de alarma, visibilidad pública y pantalla completa), permiso de notificaciones con `permission_handler` y pantalla completa comprobada con `canUseFullScreenIntent()`. La regla antigua de usar el canal de alarma solo para `urgent == "true"` queda reemplazada: todas las alertas usan ese canal.
 
 - **Permiso de notificaciones (Android 13+):** declarar `POST_NOTIFICATIONS` en el manifest y pedirlo en tiempo de ejecución. Sin él, no se muestra la notificación local. El guardia no ve pantalla de permisos al iniciar sesión (decisión del 01/11 en `docs/PLAN_DE_PRUEBAS.md`), así que hay que decidir dónde se pide.
 - **Canal de notificación de alta importancia:** crear un canal para alertas (importancia alta, sonido de alarma, vibración, visibilidad pública en pantalla de bloqueo) y usarlo al construir la notificación cuando `urgent == "true"`; para `urgent == "false"` basta un canal de importancia alta normal. Los canales no se pueden endurecer después de creados (el usuario los controla): define bien el nombre y la importancia desde el inicio.
@@ -375,11 +395,14 @@ Todo esto es **[Recomendación, no verificada]**: no existe aún en `lib/` ni en
 
 ### 10.6 Qué hacer al tocar el aviso
 
+**Implementado por D57.** `CoordinadorAvisos` recibe el toque o el arranque en frío, guarda el `alertaId` en `AperturaPendiente` y lo resuelve cuando hay sesión de guardia: primero el listado y luego el detalle. Si el teléfono está bloqueado, la alarma se muestra sobre el bloqueo y el detalle espera al desbloqueo. Los pasos de abajo siguen siendo el contrato de datos que aplica la API.
+
 1. Leer `alertId` de los datos y llevar al guardia a la pantalla de detalle de esa alerta. Si no hay sesión, ir a login y reanudar después.
 2. Pedir `GET /guard/alerts/:id` (o abrir el canal `guard/alerts/:id`). **Nunca confiar en el push para autorizar o mostrar datos:** el servidor revalida visibilidad, turno, cobertura y que no esté ignorada.
 3. `404 NOT_FOUND` (`La alerta ya no existe`): otro guardia la tomó, se escaló, la cerraron o ya no es visible para este guardia. Mostrar que ya no está disponible.
 4. Si sigue en `searching`, el guardia puede aceptar (`POST /guard/alerts/:id/accept`) o ignorarla (`POST /guard/alerts/:id/ignore`). `409 ALERT_TAKEN` significa que otro llegó antes.
-5. El push es un complemento: el listado en vivo viene del canal `guard/alerts` (SSE), que el cliente debe reconectar al abrirse la app (D26).
+5. Si la alerta se acepta o se escala, el backend manda `alert_closed` y la notificación se retira. Un cierre no abre la app; si el detalle está abierto, la pantalla debe mostrar que la alerta ya no está disponible y volver al listado.
+6. El push es un complemento: el listado en vivo viene del canal `guard/alerts` (SSE), que el cliente debe reconectar al abrirse la app (D26).
 
 ### 10.7 Cómo probar sin FCM
 
