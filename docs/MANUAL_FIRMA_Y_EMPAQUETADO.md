@@ -1,7 +1,7 @@
 # Manual de firma y empaquetado — SafeLink
 
 **Proyecto integrador · Desarrollo Móvil · UTEZ**
-App: `com.utez.safelink` · Versión documentada: `1.0.0+1` · Flutter 3.47.4
+App: `com.utez.safelink` · Versión documentada: `1.0.0+2` · Flutter 3.47.4
 
 > Este manual explica **qué se hizo, por qué y cómo repetirlo**. El procedimiento técnico
 > detallado, con los comandos exactos y los problemas que nos encontramos, está en
@@ -41,7 +41,7 @@ chat del equipo ni en una captura de pantalla.
 La versión sale de una sola línea de `pubspec.yaml`:
 
 ```yaml
-version: 1.0.0+1
+version: 1.0.0+2
 ```
 
 | Parte | En Android | Para qué sirve |
@@ -124,17 +124,16 @@ Se generan los dos, con la misma llave:
 Para esta entrega lo que se usa es el **APK**. El AAB se genera para demostrar que el proyecto
 está listo para publicarse, no porque haga falta hoy.
 
-Evidencia del build (26/11/2026):
+Evidencia del build (26/11/2026, versión `1.0.0+1`):
 
 ```
 build/app/outputs/flutter-apk/app-release.apk      59M
 build/app/outputs/bundle/release/app-release.aab   58M
 ```
 
-> ⚠️ **Ese build es anterior a lo último de `develop`** (dependencias de Firebase, mapas con
-> `flutter_map`, actualización de AGP, del 28/11). Antes de entregar hay que **volver a
-> compilar** desde el código final, subiendo el número de build (`1.0.0+1` → `1.0.0+2`), y
-> repetir la verificación de la firma.
+Build de entrega (02/12/2026, versión `1.0.0+2`, `versionCode='2'`), compilado con Firebase y
+mapas incluidos: el APK pesa 61 MB y `apksigner` confirma la huella SHA-256 del proyecto
+(`f725d76c…ee27c`) con el certificado `CN=SafeLink, OU=UTEZ, O=TI`.
 
 ---
 
@@ -270,7 +269,7 @@ Lo que **sí** está hecho y comprobado:
 
 | Punto del pizarrón | Estado | Evidencia |
 |---|---|---|
-| Versionamiento | ✅ | `pubspec.yaml` → `1.0.0+1` |
+| Versionamiento | ✅ | `pubspec.yaml` → `1.0.0+2` |
 | Keystore y firma | ✅ | Huella SHA-256 del proyecto, sección 3 |
 | APK vs AAB | ✅ | Los dos compilan firmados con la misma llave |
 | Configuración de ambiente adicional al dev | ✅ | `config/dev.json` y `config/prod.json` |
@@ -284,7 +283,7 @@ Lo que **no** está hecho, dicho sin adornos:
 | Pendiente | Por qué |
 |---|---|
 | **Instalación probada en un teléfono físico** | Se verificó en emulador. Falta repetirlo en un dispositivo real y capturar la evidencia |
-| **Recompilar el APK/AAB de entrega** | El de 26/11 es anterior a los últimos cambios de `develop`; hay que subir a `1.0.0+2`, compilar y volver a verificar la huella |
+| **AAB de entrega** | El APK `1.0.0+2` ya está compilado y verificado; el AAB de esa versión aún no se ha generado |
 | **Capturas 1 a 4** | Marcadas arriba. La 1 solo puede hacerla quien tiene el keystore |
 | **Entregable final de integradora** | A la espera de la rúbrica |
 | R8, ofuscación y *flavors* | Fuera de alcance salvo que la rúbrica los pida |
