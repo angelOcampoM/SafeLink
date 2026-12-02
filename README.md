@@ -208,13 +208,56 @@ Implementado y probado: **las 38 rutas** del contrato, el tiempo real por SSE, l
 sensores reales del teléfono y el doble clic de volumen con la pantalla apagada
 (verificado en un vivo V2441 con Android 16; ver D53).
 
+El mapa es real: teselas de **OpenStreetMap** con `flutter_map`, sin clave de API
+(ver *Servicios de terceros*). `MapPlaceholder` solo se usa en modo simulado y en la
+pantalla de cobertura del admin, donde lo que importa es el radio, no el territorio.
+
+La base corre con **tres roles de mínimo privilegio** (DB-01): la API no puede hacer
+`DROP`, `TRUNCATE` ni `DELETE` masivo. Ver *Base de datos* más abajo.
+
 Lo que falta **no es código**, son credenciales o una decisión del equipo:
 
 | Pendiente | Qué hace falta |
 |---|---|
-| Mapas de verdad (G-06, A-03) | Una clave de Google Maps y `google_maps_flutter`; hoy se ve `MapPlaceholder` con los mismos datos |
-| Aviso push al guardia (G-02) | Un proyecto de Firebase (`google-services.json`) y `PUSH_PROVIDER=fcm` |
+| Aviso push al guardia (G-02) | Un proyecto de Firebase (`google-services.json`) y `PUSH_PROVIDER=fcm`. Sin eso la app arranca con `AvisosPushApagados` y las alertas siguen llegando por SSE |
+| Ruta por calles (G-06) | Un servidor OSRM propio en `RUTA_OSRM_URL`. Apagado a propósito: el público expondría el punto exacto de la emergencia (D23, D59). Hoy se dibuja la línea recta |
+| APK de producción contra la nube | Desplegar la API con `https://` y poner esa URL en `config/prod.json`. **Mientras `API_URL` esté vacía, la APK de release arranca en modo simulado** |
 | Gráficas del panel (A-06) | Decidir si se usa `fl_chart`; hoy los números se muestran sin gráfica |
 | App de iOS | No hay carpeta `ios/`: el atajo de volumen con la pantalla bloqueada tampoco es posible ahí (limitación de Apple) |
 
-Los 4 casos del plan de pruebas marcados 📱 dependen de esos tres puntos.
+Los casos del plan de pruebas marcados 📱 dependen de esos puntos.
+
+## Servicios de terceros
+
+| Servicio | Para qué | Estado |
+|---|---|---|
+| **OpenStreetMap** | Teselas del mapa (`tile.openstreetmap.org`) vía `flutter_map` | **Activo.** Sin clave de API: por eso se eligió sobre Google Maps. La URL se cambia con `--dart-define=MAPA_TESELAS_URL=...` |
+| **OSRM** | Ruta por calles entre guardia y usuario | Implementado, **apagado por defecto**. Con `RUTA_OSRM_URL` vacía o sin `https` se usa la línea recta. Cualquier fallo del servidor cae a la línea recta: el adaptador nunca lanza (D59) |
+| **Firebase Cloud Messaging** | Avisar al guardia con la app cerrada | Cableado, **falta `google-services.json`**. Arranque condicional: si Firebase no está configurado la app sigue por SSE (D56, DEC-05) |
+| **Google Fonts** | Tipografía Inter | Activo; se descarga en el primer arranque |
+
+Ninguno es indispensable: si los cuatro fallan, la app sigue funcionando con la línea
+recta, SSE y la tipografía del sistema.
+
+## Base de datos
+
+Tres roles, ninguno superusuario (DB-01):
+
+| Rol | Quién lo usa | Puede |
+|---|---|---|
+| `safelink_admin` | Docker, al crear la base | Todo. La app nunca se conecta con él |
+| `safelink_migrator` | `prisma migrate`, semilla | Dueño de las tablas: cambiar la estructura |
+| `safelink_app` | **La API en ejecución** | `SELECT`, `INSERT`, `UPDATE`. `DELETE` solo en `device_tokens`. Sin `UPDATE` en `alert_status_history` |
+
+La bitácora de estados de alerta es de solo agregar: es la evidencia de qué pasó en una
+emergencia, así que ni la API debe poder reescribirla. Los guardias se dan de baja de
+forma lógica (`isActive = false`) y los refresh tokens se revocan con `UPDATE`, no se
+borran; por eso la API no necesita `DELETE` en ninguna otra tabla.
+
+Comprobarlo (los cinco comandos deben fallar):
+
+```bash
+docker compose exec db psql -U safelink_app -d safelink -c "DELETE FROM alerts;"
+```
+
+Arranque en limpio, con roles: ver `docs/BASE_DE_DATOS.md`.

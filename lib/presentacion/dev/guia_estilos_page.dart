@@ -477,7 +477,7 @@ class _Specials extends StatelessWidget {
           Center(child: EmergencyButton(onTap: () => context.showSnack('onTap'))),
           const Center(child: EmergencyButton(enabled: false, label: 'BLOQUEADO')),
         ]),
-        const _Section('MapPlaceholder', note: 'Mismo tamaño que tendrá GoogleMap. Con ruta, geocerca y cono de rumbo.', [
+        const _Section('MapPlaceholder', note: 'Mismo tamaño que MapaSafeLink. Con ruta, geocerca y cono de rumbo.', [
           MapPlaceholder(
             showRoute: true,
             radiusFraction: 0.12,
