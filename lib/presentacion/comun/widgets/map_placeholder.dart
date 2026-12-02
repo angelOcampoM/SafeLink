@@ -1,5 +1,6 @@
 // CAPA: PRESENTACIÓN — sistema de diseño (componente compartido)
-// Mapa simulado (G-06 · A-03). TODO(G-06): reemplazar por GoogleMap con el mismo tamaño.
+// Mapa simulado (G-06 · A-03). El mapa real es MapaSafeLink (flutter_map + OpenStreetMap);
+// este se usa en modo simulado y en la cobertura del admin, donde importa el radio.
 
 import 'dart:math' as math;
 
@@ -20,8 +21,8 @@ class MapMarker {
   final int? heading;
 }
 
-/// Mapa simulado mientras no se integra Google Maps. Tiene el MISMO lugar y
-/// tamaño que tendrá el `GoogleMap`, para que el diseño no cambie al
+/// Mapa simulado, sin red. Tiene el MISMO lugar y tamaño que `MapaSafeLink`,
+/// para que el diseño no cambie al
 /// sustituirlo. Dibuja cuadrícula de calles, marcadores, ruta y radio.
 class MapPlaceholder extends StatelessWidget {
   const MapPlaceholder({

@@ -189,7 +189,7 @@ automatizaron quedan marcadas ✅, pero su confirmación final sigue en P-15 a P
 | G-02 | `flutter build apk --release` con AGP 9.1.1 | P-15: compilación y firma con las llaves del equipo |
 | G-02 | Pantalla completa negada en Android 14+ y concedida desde Ajustes | P-04: teléfono con Android 14+ |
 | G-06 | Mapa real en el teléfono | Un teléfono con red y teselas (OSM o un servidor propio) |
-| G-06 | Apertura de la ruta en Google Maps | Clave de Google Maps y `url_launcher` |
+| G-06 | Apertura de la ruta en Google Maps | La app de Google Maps instalada (no hace falta clave: se abre con `url_launcher`) |
 | G-06 | Ruta por calles en el teléfono | Un servidor OSRM con `RUTA_OSRM_URL` |
 | G-06 | Atribución visible en el mapa real | Un teléfono con red y teselas (OSM o un servidor propio) |
 

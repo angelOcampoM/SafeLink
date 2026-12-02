@@ -883,6 +883,22 @@ estimado de llegada.
 - **Límite conocido (C-L05-3).** No se guarda a quién se avisó, así que el vencimiento original no se puede reconstruir. `statusChangedAt` ya es el momento del cierre; por eso el cierre se envía siempre con `ttl = ACCEPT_TIMEOUT_SECONDS`. El cálculo anterior daba ese mismo valor y se dejó explícito.
 - **Prueba en dispositivo.** El cierre con prioridad `NORMAL` puede retrasarse en Doze; el tiempo medido se anota en P-17, paso 6. Si el retraso importa, subir la prioridad es una tarea aparte.
 
+## D61 · Base con tres roles de mínimo privilegio
+
+- **El problema.** Hasta aquí la API se conectaba con el `POSTGRES_USER` que crea la imagen de Postgres, y esa imagen lo crea **superusuario**. Una inyección de SQL o un error en una consulta podía borrar la base entera. El código casi no borra, pero el permiso estaba ahí.
+- **Tres roles.** `safelink_admin` (solo Docker, al crear la base), `safelink_migrator` (dueño de las tablas: migraciones y semilla) y `safelink_app` (la API en ejecución: `SELECT`, `INSERT`, `UPDATE`). Verificado: con `safelink_app`, `DELETE FROM alerts`, `TRUNCATE`, `DROP TABLE`, `CREATE TABLE` y `CREATE ROLE` fallan.
+- **`ALTER DEFAULT PRIVILEGES`, no un `GRANT` por tabla.** Con permisos por defecto, una tabla nueva ya nace con los permisos correctos. Si hubiera que acordarse de un `GRANT` en cada migración, la primera vez que se olvidara rompería la API en producción, no en CI.
+- **Dos excepciones.** `DELETE` solo en `device_tokens`, el único borrado que hace la API (FCM rechaza un token). Y **sin `UPDATE`** en `alert_status_history`: esa tabla es la evidencia de qué pasó en una emergencia, así que es de solo agregar. Las bajas de guardias son lógicas (`isActive = false`) y los refresh tokens se revocan con `UPDATE`.
+- **`IF EXISTS` en la migración.** En CI y en las pruebas locales la base se crea con un superusuario y el rol no existe; sin la guarda, cada `migrate deploy` fallaría en el pipeline. CI no cambia.
+- **`MIGRATE_DATABASE_URL` separada.** El CLI de Prisma necesita al dueño de las tablas; la API usa el rol limitado. Si la variable no está, Prisma cae a `DATABASE_URL` y todo se comporta como antes: quien no haya separado roles no se entera. `scripts/db-test.mjs` la pasa apuntando a la base de pruebas, porque si no `db:test:reset` reiniciaría **la base real**.
+- **Lo que no se hizo.** No se probó el flujo completo de la demo con la API conectada como `safelink_app`. Si falta un permiso sale en el log como `permission denied for table <nombre>` y se agrega en una migración nueva.
+
+## D62 · Tres ambientes y el modo simulado silencioso
+
+- **Un tercer ambiente.** `config/qa.json` apunta a la LAN para probar en el teléfono de otra persona sin cable. Dev sigue siendo `adb reverse`, producción sigue siendo `https`.
+- **Riesgo conocido, no resuelto.** Con `API_URL` vacía o con `http://` en release, la app cae a modo simulado **sin avisar en la pantalla**: solo hay un `debugPrint` que no se ve en un APK de release. Un evaluador podría usar la APK entera creyendo que habla con el backend. Mientras no haya un indicador visible, la comprobación es manual: iniciar sesión con una cuenta que solo exista en la base. Queda anotado en `config/README.md`.
+- **Por qué no se relaja el `https`.** Un APK que mande ubicaciones de emergencia en claro sería peor que uno que no mande nada.
+
 ---
 
 **Decisiones de diseño aún abiertas**

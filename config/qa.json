@@ -1,0 +1,4 @@
+{
+  "API_URL": "http://192.168.1.100:3000/api/v1",
+  "USAR_NUBE": "true"
+}
