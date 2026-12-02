@@ -16,7 +16,7 @@ desarrollo (contra el backend local) y para producción (modo simulado).
 La versión sale de **una sola línea** de `pubspec.yaml`:
 
 ```yaml
-version: 1.0.0+1
+version: 1.0.0+2
 ```
 
 | Parte | En Android | Para qué |
@@ -278,7 +278,7 @@ Resumen de los puntos que se acordaron para el empaquetado, qué quedó hecho en
 
 | Punto | Estado | Dónde está |
 |---|---|---|
-| Versionamiento | ✅ Hecho: `1.0.0+1` | Sección 1 |
+| Versionamiento | ✅ Hecho: `1.0.0+2` | Sección 1 |
 | Keystore y firma | ✅ Hecho: el release se firma con la llave del proyecto, no con la debug | Sección 2 |
 | APK y AAB | ✅ Hecho: los dos compilan y están firmados con la misma llave | Sección 3 |
 | Resguardo de credenciales | ✅ Hecho: `key.properties` ignorado, keystore fuera del repo y el token de sesión ya va al almacenamiento seguro del sistema (FIRMA-02) | Sección 9 |

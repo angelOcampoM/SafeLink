@@ -1,7 +1,7 @@
 # Manual del proyecto integrador — SafeLink
 
 **Servicio de respuesta de seguridad privada bajo demanda**
-Desarrollo Móvil · UTEZ · Versión `1.0.0+1`
+Desarrollo Móvil · UTEZ · Versión `1.0.0+2`
 
 ---
 
