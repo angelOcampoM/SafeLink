@@ -55,9 +55,9 @@ if (accion === 'create') {
   }
   console.log(`Base de pruebas "${nombre}" lista.`);
 } else if (accion === 'reset') {
-  ejecutar(process.execPath, [PRISMA, 'migrate', 'reset', '--force'], { ...process.env, DATABASE_URL: urlTest });
+  ejecutar(process.execPath, [PRISMA, 'migrate', 'reset', '--force'], { ...process.env, DATABASE_URL: urlTest, MIGRATE_DATABASE_URL: urlTest });
 } else if (accion === 'deploy') {
-  ejecutar(process.execPath, [PRISMA, 'migrate', 'deploy'], { ...process.env, DATABASE_URL: urlTest });
+  ejecutar(process.execPath, [PRISMA, 'migrate', 'deploy'], { ...process.env, DATABASE_URL: urlTest, MIGRATE_DATABASE_URL: urlTest });
 } else {
   console.error('Uso: node scripts/db-test.mjs create|deploy|reset');
   process.exit(1);
