@@ -208,9 +208,9 @@ Implementado y probado: **las 38 rutas** del contrato, el tiempo real por SSE, l
 sensores reales del teléfono y el doble clic de volumen con la pantalla apagada
 (verificado en un vivo V2441 con Android 16; ver D53).
 
-El mapa es real: teselas de **OpenStreetMap** con `flutter_map`, sin clave de API
-(ver *Servicios de terceros*). `MapPlaceholder` solo se usa en modo simulado y en la
-pantalla de cobertura del admin, donde lo que importa es el radio, no el territorio.
+El mapa del guardia (G-04, G-06) es real: teselas de **OpenStreetMap** con `flutter_map`,
+sin clave de API (ver *Servicios de terceros*). La pantalla de cobertura del administrador
+(A-03) sigue con `MapPlaceholder`, donde lo que importa es el radio y no el territorio.
 
 La base corre con **tres roles de mínimo privilegio** (DB-01): la API no puede hacer
 `DROP`, `TRUNCATE` ni `DELETE` masivo. Ver *Base de datos* más abajo.
@@ -231,7 +231,7 @@ Los casos del plan de pruebas marcados 📱 dependen de esos puntos.
 
 | Servicio | Para qué | Estado |
 |---|---|---|
-| **OpenStreetMap** | Teselas del mapa (`tile.openstreetmap.org`) vía `flutter_map` | **Activo.** Sin clave de API: por eso se eligió sobre Google Maps. La URL se cambia con `--dart-define=MAPA_TESELAS_URL=...` |
+| **OpenStreetMap** | Teselas del mapa (`tile.openstreetmap.org`) vía `flutter_map` | **Activo.** Sin clave de API: por eso se eligió sobre Google Maps. El servidor público **solo sirve para demostración** (su política de uso no permite tráfico de producción); para producción hay que apuntar `--dart-define=MAPA_TESELAS_URL=...` a un servidor propio o de pago |
 | **OSRM** | Ruta por calles entre guardia y usuario | Implementado, **apagado por defecto**. Con `RUTA_OSRM_URL` vacía o sin `https` se usa la línea recta. Cualquier fallo del servidor cae a la línea recta: el adaptador nunca lanza (D59) |
 | **Firebase Cloud Messaging** | Avisar al guardia con la app cerrada | Cableado, **falta `google-services.json`**. Arranque condicional: si Firebase no está configurado la app sigue por SSE (D56, DEC-05) |
 | **Google Fonts** | Tipografía Inter | Activo; se descarga en el primer arranque |
