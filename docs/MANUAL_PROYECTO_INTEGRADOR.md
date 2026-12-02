@@ -334,11 +334,11 @@ sección 6, los pasos están en **[`CONEXION_DISPOSITIVO.md`](CONEXION_DISPOSITI
 
 | | |
 |---|---|
-| Pruebas de la app | **699** |
+| Pruebas de la app | **956** |
 | Pruebas unitarias del backend | **568** |
 | Pruebas de integración del backend | Contra un PostgreSQL real; las ejecuta CI en cada *pull request* |
 | Rutas implementadas | **38 de 38** |
-| Casos del plan de pruebas | **133**, de los que **121** están cubiertos |
+| Casos del plan de pruebas | **136**, de los que **124** están cubiertos |
 
 Las cifras de pruebas se comprobaron ejecutándolas el 29/11/2026, no se copiaron de otro
 documento.
@@ -351,11 +351,11 @@ proyectos; si algo falla, no se fusiona.
 | Documento | Qué contiene |
 |---|---|
 | `HISTORIAS_DE_USUARIO.md` | U-01…U-09, G-01…G-07, A-01…A-08 con sus criterios |
-| `PLAN_DE_PRUEBAS.md` | Los 83 casos y qué prueba cubre cada uno |
+| `PLAN_DE_PRUEBAS.md` | Los 136 casos y qué prueba cubre cada uno |
 | `API_CONTRATO.md` | Las 38 rutas, sus cuerpos y sus errores |
 | `MODELO_DATOS.md` | Tablas, relaciones y restricciones |
 | `PERMISOS.md` | Qué rol puede llamar a qué |
-| `DECISIONES.md` | D1…D53: cada decisión de diseño y por qué se tomó |
+| `DECISIONES.md` | D1…D60: cada decisión de diseño y por qué se tomó |
 
 ---
 
@@ -363,9 +363,8 @@ proyectos; si algo falla, no se fusiona.
 
 | Pendiente | Por qué |
 |---|---|
-| **Mapas reales** (G-06, A-03) | Falta una clave de Google Maps; hoy se muestra un marcador de posición con los mismos datos |
-| **Aviso push al guardia** (G-02) | Requiere un proyecto de Firebase |
-| **Gráficas del panel** (A-06) | Decidir si se usa `fl_chart`; hoy los números se muestran sin gráfica |
+| **Mapa de cobertura del administrador** (A-03) | El mapa del guardia (G-04, G-06) ya es real, con `flutter_map` y teselas de OpenStreetMap (D58); la pantalla de cobertura del administrador sigue mostrando un marcador de posición con los mismos datos. El servidor público de OpenStreetMap solo sirve para demostración |
+| **Aviso push al guardia** (G-02) | El código ya existe (FCM, D56–D60), pero falta el proyecto de Firebase: `google-services.json` y la cuenta de servicio del backend no se versionan. No se ha probado contra FCM real (D43) |
 | **App de iOS** | No existe el proyecto; el atajo de volumen con pantalla bloqueada tampoco sería posible ahí (limitación de Apple) |
 
 Tres capturas quedaron fuera de este manual porque dependen de esos puntos o de una
