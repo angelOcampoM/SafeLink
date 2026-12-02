@@ -12,6 +12,10 @@ on:
     branches: [develop, main]
   push:
     branches: [develop, main]
+  # Disparo manual desde la pestaña Actions. El 02/12 GitHub se tragó dos eventos seguidos
+  # (el PR #102 y el merge a main) y no hubo forma de relanzar la comprobación: sin un
+  # `workflow_dispatch` solo queda empujar un commit vacío o cerrar y reabrir el PR.
+  workflow_dispatch:
 
 jobs:
   # GitFlow: a `main` solo se llega desde `develop`. El 26/11 un PR fusionó una rama de
