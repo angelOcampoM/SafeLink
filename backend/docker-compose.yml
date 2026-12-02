@@ -3,13 +3,21 @@ services:
     image: postgres:16
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-safelink}
+      # Administrador del servidor: lo usa Docker para crear la base y los roles. Ni la API
+      # ni las migraciones se conectan con él (DB-01).
+      POSTGRES_USER: ${POSTGRES_USER:-safelink_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en backend/.env}
       POSTGRES_DB: ${POSTGRES_DB:-safelink}
+      # Contraseñas de los roles que crea db/init/01-roles.sh la primera vez.
+      MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?Define MIGRATOR_PASSWORD en backend/.env}
+      APP_PASSWORD: ${APP_PASSWORD:?Define APP_PASSWORD en backend/.env}
     ports:
       - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       - safelink_pgdata:/var/lib/postgresql/data
+      # Solo se ejecuta con el volumen vacío: para rehacer los roles, `docker compose down -v`.
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/roles.sql:/safelink/roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -25,7 +33,8 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-safelink}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-safelink}
+      # Dueño de las tablas: el único que puede cambiar la estructura (DB-01).
+      DATABASE_URL: postgresql://safelink_migrator:${MIGRATOR_PASSWORD}@db:5432/${POSTGRES_DB:-safelink}
 
   api:
     build: .
@@ -40,7 +49,8 @@ services:
       HOST: 0.0.0.0
       PORT: 3000
       # Dentro de la red de Compose la base se llama "db" y usa el puerto 5432.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-safelink}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-safelink}
+      # Rol limitado (DB-01): SELECT/INSERT/UPDATE y DELETE solo en device_tokens.
+      DATABASE_URL: postgresql://safelink_app:${APP_PASSWORD}@db:5432/${POSTGRES_DB:-safelink}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en backend/.env}
       # Solo las variables del esquema de la API (sin POSTGRES_PASSWORD ni DATABASE_URL_TEST).
       # Sin valor: se toman de backend/.env y, si no existen, la API usa su valor por defecto.

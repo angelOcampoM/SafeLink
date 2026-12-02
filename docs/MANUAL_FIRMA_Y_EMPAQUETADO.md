@@ -140,18 +140,25 @@ mapas incluidos: el APK pesa 61 MB y `apksigner` confirma la huella SHA-256 del 
 ## 5. Modos de compilación y ambientes
 
 El pizarrón pedía «configuración de ambiente adicional al dev» y «modo de compilación para
-producción». Se resolvió con dos archivos de configuración y dos comandos, **sin tocar la
-lógica de la app**.
+producción». Se resolvió con tres archivos de configuración, **sin tocar la lógica de la
+app**. Detalle completo en [`config/README.md`](../config/README.md).
 
 ```
 config/dev.json    { "API_URL": "http://127.0.0.1:3000/api/v1" }
+config/qa.json     { "API_URL": "http://<IP-de-tu-LAN>:3000/api/v1", "USAR_NUBE": "true" }
 config/prod.json   { "API_URL": "", "USAR_NUBE": "false" }
 ```
 
 | Modo | Comando | Qué hace |
 |---|---|---|
 | **Dev** | `flutter run --debug --dart-define-from-file=config/dev.json` | Se conecta al backend local por `adb reverse`. Firma de depuración |
+| **QA / LAN** | `flutter run --debug --dart-define-from-file=config/qa.json` | El teléfono de otra persona contra tu backend por la red local, sin cable. Hay que editar la IP y arrancar el backend con `API_BIND=0.0.0.0` |
 | **Producción** | `flutter build apk --release --dart-define-from-file=config/prod.json` | Firmado con la llave del proyecto, optimizado, sin `API_URL` |
+
+> ⚠️ Con `API_URL` vacía, **la APK de release arranca en modo simulado sin avisar en la
+> pantalla**: solo hay un `debugPrint` que no se ve en un APK. Antes de entregarla,
+> comprueba que llega al backend iniciando sesión con una cuenta que solo exista en la
+> base de datos (D62).
 
 ### Por qué producción va en modo simulado
 
@@ -272,7 +279,7 @@ Lo que **sí** está hecho y comprobado:
 | Versionamiento | ✅ | `pubspec.yaml` → `1.0.0+2` |
 | Keystore y firma | ✅ | Huella SHA-256 del proyecto, sección 3 |
 | APK vs AAB | ✅ | Los dos compilan firmados con la misma llave |
-| Configuración de ambiente adicional al dev | ✅ | `config/dev.json` y `config/prod.json` |
+| Configuración de ambiente adicional al dev | ✅ | `config/dev.json`, `config/qa.json` (LAN) y `config/prod.json`; ver [`config/README.md`](../config/README.md) |
 | Modo de compilación para producción | ✅ | Sección 5 |
 | Resguardo de credenciales | ✅ | Llave fuera del repo + token en el Keystore |
 | Manual del proyecto integrador | ✅ | [`MANUAL_PROYECTO_INTEGRADOR.md`](MANUAL_PROYECTO_INTEGRADOR.md), con sus capturas de interfaz y de código |
