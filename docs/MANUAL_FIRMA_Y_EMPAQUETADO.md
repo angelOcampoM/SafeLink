@@ -81,6 +81,12 @@ firma con la llave de depuración, para que `flutter build --release` siga funci
 
 ### Comprobar con qué llave quedó firmado un APK
 
+En Windows (PowerShell), que es donde el equipo compila:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs build\app\outputs\flutter-apk\app-release.apk
+```
+
 En macOS:
 
 ```bash
@@ -124,6 +130,11 @@ Evidencia del build (26/11/2026):
 build/app/outputs/flutter-apk/app-release.apk      59M
 build/app/outputs/bundle/release/app-release.aab   58M
 ```
+
+> ⚠️ **Ese build es anterior a lo último de `develop`** (dependencias de Firebase, mapas con
+> `flutter_map`, actualización de AGP, del 28/11). Antes de entregar hay que **volver a
+> compilar** desde el código final, subiendo el número de build (`1.0.0+1` → `1.0.0+2`), y
+> repetir la verificación de la firma.
 
 ---
 
@@ -178,8 +189,8 @@ Cuando la app usa el backend real guarda un *refresh token*, que es la llave de 
 **Antes** se guardaba con `shared_preferences`, que en Android es un XML **sin cifrar** dentro
 del sandbox de la app. Con un teléfono con root o una copia de seguridad, se lee.
 
-**Ahora** va al **Keystore de Android**, cifrado con AES-GCM y una llave que no sale del
-hardware del teléfono. Tres detalles que se cuidaron:
+**Ahora** va al **Keystore de Android**, cifrado con AES-GCM (valor por defecto de
+`flutter_secure_storage` 11) y una llave que no sale del hardware del teléfono. Tres detalles que se cuidaron:
 
 1. Quien ya tenía sesión abierta con la versión anterior, **se migra** y la copia sin cifrar se
    borra.
@@ -189,6 +200,11 @@ hardware del teléfono. Tres detalles que se cuidaron:
 3. Incluso fallando, la copia antigua se borra.
 
 Está cubierto por 11 pruebas automáticas (`test/datos/almacen_tokens_seguro_test.dart`).
+
+Hay otras dos credenciales que **tampoco se versionan** (están en `.gitignore`) y que se
+necesitan solo para el aviso push: `android/app/google-services.json` (la app) y la cuenta de
+servicio de Firebase del backend (`*-firebase-adminsdk-*.json`). Mientras no exista el proyecto
+de Firebase, el aviso push no está probado contra FCM real.
 
 > 🔒 **Al tomar capturas para este manual, nunca incluyas el contenido de `key.properties` ni
 > la contraseña del keystore.**
@@ -239,6 +255,10 @@ flutter build appbundle --release --dart-define-from-file=config/prod.json
   build/app/outputs/flutter-apk/app-release.apk
 ```
 
+En Windows (PowerShell) el paso 2 es `Copy-Item android\key.properties.example android\key.properties`
+y el paso 5 es el comando de `apksigner.bat` de la sección 3. Los comandos completos, con los
+problemas conocidos de `keytool` en Windows en español, están en la guía técnica.
+
 📷 **Captura 4** — la terminal con el build terminado (`✓ Built …app-release.apk`).
 *Pie:* «Compilación del paquete de producción.»
 
@@ -256,13 +276,15 @@ Lo que **sí** está hecho y comprobado:
 | Configuración de ambiente adicional al dev | ✅ | `config/dev.json` y `config/prod.json` |
 | Modo de compilación para producción | ✅ | Sección 5 |
 | Resguardo de credenciales | ✅ | Llave fuera del repo + token en el Keystore |
-| Manual del proyecto integrador | ◐ | Este documento, a falta de las capturas |
+| Manual del proyecto integrador | ✅ | [`MANUAL_PROYECTO_INTEGRADOR.md`](MANUAL_PROYECTO_INTEGRADOR.md), con sus capturas de interfaz y de código |
+| Manual de firma y empaquetado | ◐ | Este documento, a falta de las capturas 1 a 4 |
 
 Lo que **no** está hecho, dicho sin adornos:
 
 | Pendiente | Por qué |
 |---|---|
 | **Instalación probada en un teléfono físico** | Se verificó en emulador. Falta repetirlo en un dispositivo real y capturar la evidencia |
+| **Recompilar el APK/AAB de entrega** | El de 26/11 es anterior a los últimos cambios de `develop`; hay que subir a `1.0.0+2`, compilar y volver a verificar la huella |
 | **Capturas 1 a 4** | Marcadas arriba. La 1 solo puede hacerla quien tiene el keystore |
 | **Entregable final de integradora** | A la espera de la rúbrica |
 | R8, ofuscación y *flavors* | Fuera de alcance salvo que la rúbrica los pida |
